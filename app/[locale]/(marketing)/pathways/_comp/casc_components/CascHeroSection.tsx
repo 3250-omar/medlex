@@ -3,13 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Download,
-  GraduationCap,
-  Layers,
-  Monitor,
-  Users,
-} from "lucide-react";
+import { Download, GraduationCap, Layers, Monitor, Users } from "lucide-react";
 import type { EnrolledCourse } from "../../../_apiCalls/academyQueries";
 import { trackEvent } from "@/lib/analytics/events";
 import { useCascPricing } from "./CascPricingContext";
@@ -31,7 +25,8 @@ export default function CascHeroSection({
   const t = useTranslations("cascHero");
   const isAr = locale === "ar";
 
-  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(true);
+  const [autoMuted, setAutoMuted] = useState(false);
 
   const pricing = useCascPricing();
   const coursePrice = pricing?.coursePrice ?? courseData?.price ?? 147;
@@ -52,6 +47,7 @@ export default function CascHeroSection({
       source: "video_poster",
       locale,
     });
+    setAutoMuted(false);
     setIsVideoPlaying(true);
   };
 
@@ -74,25 +70,25 @@ export default function CascHeroSection({
   ];
 
   return (
-    <section className="relative text-char flex flex-col justify-between min-h-[calc(100vh-125px)] min-h-[calc(100dvh-125px)] bg-[#F6F0E2] border-b border-hair overflow-hidden">
+    <section className="relative text-char flex flex-col justify-between min-h-[calc(100vh-125px)] min-h-[calc(100dvh-125px)] bg-[#FAF8F5] border-b border-hair overflow-hidden">
       {/* Split Hero Area */}
       <div className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 items-stretch">
-        {/* Left Cream Content Panel */}
+        {/* Left Porcelain Content Panel */}
         <div className="lg:col-span-7 flex flex-col justify-center py-10 sm:py-14 lg:py-16 px-8 sm:px-14 lg:ps-20 xl:ps-28 2xl:ps-36 lg:pe-12 xl:pe-16">
           <div className="w-full">
             {/* Kicker Pill Badge */}
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#F3EAD3]/90 border border-[#E2D3B0] px-3.5 py-1.5 text-xs font-medium text-[#7A5B1F] mb-5">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#F6F2E6] border border-[#E5DEC9] px-3.5 py-1.5 text-xs font-medium text-[#8A6D2B] mb-5">
               <GraduationCap
-                className="w-3.5 h-3.5 text-[#A87D20] shrink-0"
+                className="w-3.5 h-3.5 text-[#B08D2A] shrink-0"
                 aria-hidden="true"
               />
               <span>{t("kicker")}</span>
             </div>
 
             {/* Main Serif Heading */}
-            <h1 className="font-serif text-3xl sm:text-5xl lg:text-[50px] xl:text-[54px] font-bold leading-[1.12] tracking-tight text-[#122640]!">
+            <h1 className="font-serif text-3xl sm:text-5xl lg:text-[50px] xl:text-[54px] font-bold leading-[1.12] tracking-tight text-[#1A365D]!">
               {t("titlePrefix")}
-              <span className="relative inline-block italic font-serif font-semibold text-[#A87D20]">
+              <span className="relative inline-block italic font-serif font-semibold text-[#B08D2A]">
                 {t("titleHighlight")}
                 <svg
                   viewBox="0 0 220 14"
@@ -123,17 +119,17 @@ export default function CascHeroSection({
                 return (
                   <div key={idx} className="space-y-2">
                     <div className="flex items-center gap-3">
-                      <div className="size-9 rounded-full bg-white border border-[#E2D3B0] text-[#A87D20] flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="size-9 rounded-full bg-white border border-[#E5DEC9] text-[#B08D2A] flex items-center justify-center shrink-0 shadow-xs">
                         <StepIcon className="w-4 h-4" aria-hidden="true" />
                       </div>
                       {idx < 2 && (
                         <div
-                          className="hidden sm:block flex-1 h-px bg-[#DFD3B8]"
+                          className="hidden sm:block flex-1 h-px bg-[#E5DEC9]"
                           aria-hidden="true"
                         />
                       )}
                     </div>
-                    <h2 className="font-sans text-sm font-bold text-[#122640]! pt-0.5">
+                    <h2 className="font-sans text-sm font-bold text-[#1A365D]! pt-0.5">
                       {step.title}
                     </h2>
                     <p className="font-sans text-xs leading-relaxed text-[#5C636C]">
@@ -145,8 +141,8 @@ export default function CascHeroSection({
             </div>
 
             {/* Workbook Callout */}
-            <div className="mt-7 border-s-[2.5px] border-[#C9A23F] ps-3.5 py-0.5 text-xs sm:text-[13.5px] text-[#424C59] max-w-2xl">
-              <strong className="font-bold text-[#122640]">
+            <div className="mt-7 border-s-[2.5px] border-[#D4AF37] ps-3.5 py-0.5 text-xs sm:text-[13.5px] text-[#424C59] max-w-2xl">
+              <strong className="font-bold text-[#1A365D]">
                 {t("workbookTitle")}
               </strong>{" "}
               <span>{t("workbookDesc")}</span>
@@ -155,7 +151,7 @@ export default function CascHeroSection({
             {/* 3-Button CTA Row */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <EnrolOrContinue
-                className="btn !bg-[#D4AF37] hover:!bg-[#C59F2B] !text-[#122640] !min-h-12 !px-6 font-bold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-sm inline-flex items-center justify-center cursor-pointer"
+                className="btn !bg-[#D4AF37] hover:!bg-[#C59F2B] !text-[#1A365D] !min-h-12 !px-6 font-bold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-sm inline-flex items-center justify-center cursor-pointer"
                 label={
                   coursePrice
                     ? isAr
@@ -180,7 +176,7 @@ export default function CascHeroSection({
                     locale,
                   })
                 }
-                className="btn bg-white/85 hover:bg-white border border-[#D4C7AA] hover:border-[#122640]/40 text-[#122640] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center justify-center"
+                className="btn bg-white hover:bg-[#FAF8F5] border border-[#DDD4C0] hover:border-[#1A365D]/40 text-[#1A365D] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center justify-center"
               >
                 {t("tryStationCta")}
               </Link>
@@ -197,7 +193,7 @@ export default function CascHeroSection({
                     locale,
                   })
                 }
-                className="btn bg-white/85 hover:bg-white border border-[#D4C7AA] hover:border-[#122640]/40 text-[#122640] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center gap-2"
+                className="btn bg-white hover:bg-[#FAF8F5] border border-[#DDD4C0] hover:border-[#1A365D]/40 text-[#1A365D] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center gap-2"
               >
                 <Download className="w-4 h-4 shrink-0" />
                 <span>{t("downloadProspectus")}</span>
@@ -209,8 +205,8 @@ export default function CascHeroSection({
           </div>
         </div>
 
-        {/* Right Dark Studio Video Panel with Sweeping Gold Curve */}
-        <div className="lg:col-span-5 relative bg-[#0B192C] min-h-[300px] sm:min-h-[380px] lg:min-h-full">
+        {/* Right Oxford/Midnight Navy Studio Video Panel with Sweeping Gold Curve */}
+        <div className="lg:col-span-5 relative bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] min-h-[300px] sm:min-h-[380px] lg:min-h-full">
           {/* Curved Gold-Edged Divider (Desktop) */}
           <svg
             viewBox="0 0 100 600"
@@ -220,7 +216,7 @@ export default function CascHeroSection({
           >
             <path
               d="M0,0 L76,0 C14,170 14,430 76,600 L0,600 Z"
-              fill="#F6F0E2"
+              fill="#FAF8F5"
             />
             <path
               d="M76,0 C14,170 14,430 76,600"
@@ -238,6 +234,7 @@ export default function CascHeroSection({
 
           <CascHeroVideoPanel
             isPlaying={isVideoPlaying}
+            muted={autoMuted}
             onPlay={handleStartVideo}
             onClose={() => setIsVideoPlaying(false)}
             badgeText={t("videoBadge")}

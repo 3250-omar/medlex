@@ -64,7 +64,7 @@ export default function MetaPixel() {
       }
     }
 
-    const publicPage = /^\/(en|ar)(?:\/(?:pathways|about|contact|articles|privacy-policy|terms|refund-policy))?(?:\/|$)/.test(pathname);
+    const publicPage = /^\/(en|ar)(?:\/(?:pathways|about|contact|articles|privacy-policy|terms|refund-policy|academy\/preview))?(?:\/|$)/.test(pathname);
     if (publicPage && lastPageView.current !== pathname) {
       window.fbq?.("track", "PageView");
       lastPageView.current = pathname;

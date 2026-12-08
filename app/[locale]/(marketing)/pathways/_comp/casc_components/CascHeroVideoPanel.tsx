@@ -8,6 +8,7 @@ const HERO_YOUTUBE_VIDEO_ID = "wnz9Wa_kK6c";
 
 export type CascHeroVideoPanelProps = {
   isPlaying: boolean;
+  muted?: boolean;
   onPlay: () => void;
   onClose: () => void;
   badgeText: string;
@@ -17,6 +18,7 @@ export type CascHeroVideoPanelProps = {
 
 export default function CascHeroVideoPanel({
   isPlaying,
+  muted = false,
   onPlay,
   onClose,
   badgeText,
@@ -29,7 +31,7 @@ export default function CascHeroVideoPanel({
 
   if (isPlaying) {
     return (
-      <div className="relative w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-full bg-[#0B192C] p-4 sm:p-6 lg:ps-20 xl:ps-24 lg:pe-6 flex items-center justify-center">
+      <div className="relative w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-full bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] p-4 sm:p-6 lg:ps-20 xl:ps-24 lg:pe-6 flex items-center justify-center">
         <button
           type="button"
           onClick={onClose}
@@ -41,7 +43,7 @@ export default function CascHeroVideoPanel({
 
         <div className="w-full aspect-video">
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${HERO_YOUTUBE_VIDEO_ID}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+            src={`https://www.youtube-nocookie.com/embed/${HERO_YOUTUBE_VIDEO_ID}?autoplay=1&mute=${muted ? "1" : "0"}&rel=0&modestbranding=1&playsinline=1`}
             title="The CASC Academy Introduction"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
@@ -57,7 +59,7 @@ export default function CascHeroVideoPanel({
       type="button"
       onClick={onPlay}
       aria-label={playAriaLabel}
-      className="group relative block w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-full text-start cursor-pointer overflow-hidden bg-[#0B192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+      className="group relative block w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-full text-start cursor-pointer overflow-hidden bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
     >
       <Image
         src={posterSrc}
