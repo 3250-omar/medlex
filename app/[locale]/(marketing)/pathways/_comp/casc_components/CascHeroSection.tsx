@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, GraduationCap, Layers, Monitor, Users } from "lucide-react";
@@ -25,9 +24,6 @@ export default function CascHeroSection({
   const t = useTranslations("cascHero");
   const isAr = locale === "ar";
 
-  const [isVideoPlaying, setIsVideoPlaying] = useState(true);
-  const [autoMuted, setAutoMuted] = useState(false);
-
   const pricing = useCascPricing();
   const coursePrice = pricing?.coursePrice ?? courseData?.price ?? 147;
   const formatPrice =
@@ -38,18 +34,6 @@ export default function CascHeroSection({
         currency: courseData?.currency || "GBP",
         maximumFractionDigits: 0,
       }).format(amount));
-
-  const handleStartVideo = () => {
-    trackEvent("click_cta_watch_video", {
-      video_id: "wnz9Wa_kK6c",
-      pathway: "casc-academy",
-      placement: "casc_hero",
-      source: "video_poster",
-      locale,
-    });
-    setAutoMuted(false);
-    setIsVideoPlaying(true);
-  };
 
   const steps = [
     {
@@ -71,22 +55,22 @@ export default function CascHeroSection({
 
   return (
     <section className="relative text-char flex flex-col justify-between min-h-[calc(100vh-125px)] min-h-[calc(100dvh-125px)] bg-[#FAF8F5] border-b border-hair overflow-hidden">
-      {/* Split Hero Area */}
-      <div className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 items-stretch">
+      {/* Split Hero Area: reversed vertical stack on mobile/tablet so video comes first */}
+      <div className="relative flex-1 flex flex-col-reverse lg:grid lg:grid-cols-12 items-stretch">
         {/* Left Porcelain Content Panel */}
-        <div className="lg:col-span-7 flex flex-col justify-center py-10 sm:py-14 lg:py-16 px-8 sm:px-14 lg:ps-20 xl:ps-28 2xl:ps-36 lg:pe-12 xl:pe-16">
+        <div className="lg:col-span-6 flex flex-col justify-center py-10 sm:py-12 lg:py-14 px-6 sm:px-10 lg:ps-14 xl:ps-20 2xl:ps-28 lg:pe-8 xl:pe-10">
           <div className="w-full">
             {/* Kicker Pill Badge */}
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#F6F2E6] border border-[#E5DEC9] px-3.5 py-1.5 text-xs font-medium text-[#8A6D2B] mb-5">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#F6F2E6] border border-[#E5DEC9] px-4 py-2 text-xs sm:text-[13px] font-medium text-[#8A6D2B] mb-6">
               <GraduationCap
-                className="w-3.5 h-3.5 text-[#B08D2A] shrink-0"
+                className="w-4 h-4 text-[#B08D2A] shrink-0"
                 aria-hidden="true"
               />
               <span>{t("kicker")}</span>
             </div>
 
             {/* Main Serif Heading */}
-            <h1 className="font-serif text-3xl sm:text-5xl lg:text-[50px] xl:text-[54px] font-bold leading-[1.12] tracking-tight text-[#1A365D]!">
+            <h1 className="font-serif text-3xl sm:text-5xl lg:text-[48px] xl:text-[56px] font-bold leading-[1.1] tracking-tight text-[#1A365D]!">
               {t("titlePrefix")}
               <span className="relative inline-block italic font-serif font-semibold text-[#B08D2A]">
                 {t("titleHighlight")}
@@ -108,19 +92,25 @@ export default function CascHeroSection({
             </h1>
 
             {/* Subtitle */}
-            <p className="mt-5 max-w-2xl font-sans text-base sm:text-[17px] leading-relaxed text-[#424C59]">
+            <p className="mt-6 max-w-2xl font-sans text-base sm:text-lg lg:text-[18px] leading-relaxed text-[#424C59]">
               {t("heroSubtitleShort")}
             </p>
 
             {/* 3 Icon-Topped Steps */}
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="mt-6 sm:mt-9 lg:mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-6 lg:gap-7">
               {steps.map((step, idx) => {
                 const StepIcon = step.icon;
                 return (
-                  <div key={idx} className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <div className="size-9 rounded-full bg-white border border-[#E5DEC9] text-[#B08D2A] flex items-center justify-center shrink-0 shadow-xs">
-                        <StepIcon className="w-4 h-4" aria-hidden="true" />
+                  <div
+                    key={idx}
+                    className="flex items-start gap-3 sm:block sm:space-y-2.5"
+                  >
+                    <div className="flex items-center gap-3 shrink-0 sm:shrink">
+                      <div className="size-8 sm:size-10 rounded-full bg-white border border-[#E5DEC9] text-[#B08D2A] flex items-center justify-center shrink-0 shadow-xs">
+                        <StepIcon
+                          className="w-3.5 h-3.5 sm:w-4 sm:h-4"
+                          aria-hidden="true"
+                        />
                       </div>
                       {idx < 2 && (
                         <div
@@ -129,19 +119,21 @@ export default function CascHeroSection({
                         />
                       )}
                     </div>
-                    <h2 className="font-sans text-sm font-bold text-[#1A365D]! pt-0.5">
-                      {step.title}
-                    </h2>
-                    <p className="font-sans text-xs leading-relaxed text-[#5C636C]">
-                      {step.desc}
-                    </p>
+                    <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1.5">
+                      <h2 className="font-sans text-sm lg:text-[15px] font-bold text-[#1A365D]! sm:pt-0.5">
+                        {step.title}
+                      </h2>
+                      <p className="font-sans text-xs lg:text-[13px] leading-snug sm:leading-relaxed text-[#5C636C]">
+                        {step.desc}
+                      </p>
+                    </div>
                   </div>
                 );
               })}
             </div>
 
             {/* Workbook Callout */}
-            <div className="mt-7 border-s-[2.5px] border-[#D4AF37] ps-3.5 py-0.5 text-xs sm:text-[13.5px] text-[#424C59] max-w-2xl">
+            <div className="mt-8 border-s-[3px] border-[#D4AF37] ps-4 py-1 text-xs sm:text-sm lg:text-[14.5px] text-[#424C59] max-w-2xl">
               <strong className="font-bold text-[#1A365D]">
                 {t("workbookTitle")}
               </strong>{" "}
@@ -149,9 +141,9 @@ export default function CascHeroSection({
             </div>
 
             {/* 3-Button CTA Row */}
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <EnrolOrContinue
-                className="btn !bg-[#D4AF37] hover:!bg-[#C59F2B] !text-[#1A365D] !min-h-12 !px-6 font-bold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-sm inline-flex items-center justify-center cursor-pointer"
+                className="btn !bg-[#D4AF37] hover:!bg-[#C59F2B] !text-[#1A365D] !min-h-[50px] lg:!min-h-[52px] !px-6 font-bold text-sm lg:text-[15px] !rounded-xl transition-transform hover:-translate-y-0.5 shadow-sm inline-flex items-center justify-center cursor-pointer"
                 label={
                   coursePrice
                     ? isAr
@@ -176,7 +168,7 @@ export default function CascHeroSection({
                     locale,
                   })
                 }
-                className="btn bg-white hover:bg-[#FAF8F5] border border-[#DDD4C0] hover:border-[#1A365D]/40 text-[#1A365D] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center justify-center"
+                className="btn !bg-white hover:!bg-[#FAF8F5] !border !border-[#1A365D]/35 hover:!border-[#1A365D] !text-[#1A365D] !min-h-[50px] lg:!min-h-[52px] !px-5 font-semibold text-sm lg:text-[15px] !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center justify-center"
               >
                 {t("tryStationCta")}
               </Link>
@@ -193,7 +185,7 @@ export default function CascHeroSection({
                     locale,
                   })
                 }
-                className="btn bg-white hover:bg-[#FAF8F5] border border-[#DDD4C0] hover:border-[#1A365D]/40 text-[#1A365D] !min-h-12 !px-5 font-semibold text-sm !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center gap-2"
+                className="btn !bg-white hover:!bg-[#FAF8F5] !border !border-[#1A365D]/35 hover:!border-[#1A365D] !text-[#1A365D] !min-h-[50px] lg:!min-h-[52px] !px-5 font-semibold text-sm lg:text-[15px] !rounded-xl transition-transform hover:-translate-y-0.5 shadow-xs inline-flex items-center gap-2"
               >
                 <Download className="w-4 h-4 shrink-0" />
                 <span>{t("downloadProspectus")}</span>
@@ -201,46 +193,66 @@ export default function CascHeroSection({
             </div>
 
             {/* Micro-reassurance */}
-            <p className="mt-5 text-xs text-[#6B7280]">{t("heroSubNote")}</p>
+            <p className="mt-5 text-xs sm:text-[13px] text-[#6B7280]">
+              {t("heroSubNote")}
+            </p>
           </div>
         </div>
 
-        {/* Right Oxford/Midnight Navy Studio Video Panel with Sweeping Gold Curve */}
-        <div className="lg:col-span-5 relative bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] min-h-[300px] sm:min-h-[380px] lg:min-h-full">
-          {/* Curved Gold-Edged Divider (Desktop) */}
+        {/* Right Oxford/Midnight Navy Studio Video Panel with Gradient Curve */}
+        <div className="lg:col-span-6 relative bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] lg:min-h-full">
+          {/* Gradient Curved Divider (Desktop) */}
           <svg
             viewBox="0 0 100 600"
             preserveAspectRatio="none"
             aria-hidden="true"
-            className="hidden lg:block absolute inset-y-0 start-0 w-24 xl:w-28 h-full z-20 pointer-events-none rtl:-scale-x-100"
+            className="hidden lg:block absolute inset-y-0 start-0 w-16 xl:w-20 h-full z-20 pointer-events-none rtl:-scale-x-100"
           >
+            <defs>
+              <linearGradient
+                id="casc-curve-glow"
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#1A365D" stopOpacity="0.28" />
+                <stop offset="50%" stopColor="#D4AF37" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#142A49" stopOpacity="0.35" />
+              </linearGradient>
+              <linearGradient
+                id="casc-curve-stroke"
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#1A365D" />
+                <stop offset="22%" stopColor="#B08D2A" />
+                <stop offset="50%" stopColor="#E8D4A0" />
+                <stop offset="78%" stopColor="#B08D2A" />
+                <stop offset="100%" stopColor="#142A49" />
+              </linearGradient>
+            </defs>
             <path
               d="M0,0 L76,0 C14,170 14,430 76,600 L0,600 Z"
               fill="#FAF8F5"
             />
             <path
               d="M76,0 C14,170 14,430 76,600"
-              stroke="#E7D4A3"
-              strokeWidth="6"
+              stroke="url(#casc-curve-glow)"
+              strokeWidth="7"
               fill="none"
             />
             <path
               d="M76,0 C14,170 14,430 76,600"
-              stroke="#D4AF37"
+              stroke="url(#casc-curve-stroke)"
               strokeWidth="2.5"
               fill="none"
             />
           </svg>
 
-          <CascHeroVideoPanel
-            isPlaying={isVideoPlaying}
-            muted={autoMuted}
-            onPlay={handleStartVideo}
-            onClose={() => setIsVideoPlaying(false)}
-            badgeText={t("videoBadge")}
-            playAriaLabel={t("videoPlayLabel")}
-            closeAriaLabel={t("videoCloseLabel")}
-          />
+          <CascHeroVideoPanel />
         </div>
       </div>
 
