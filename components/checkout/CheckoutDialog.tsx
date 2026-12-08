@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Check,
-  Lock,
   ArrowRight,
   Loader2,
   AlertCircle,
@@ -32,12 +31,7 @@ export interface CheckoutConfirmationData {
   acceptedAt: string;
 }
 
-export type ModalStep =
-  | "auth"
-  | "already_enrolled"
-  | "confirm"
-  | "payment"
-  | "activating";
+export type ModalStep = "auth" | "already_enrolled" | "payment" | "activating";
 
 export interface CheckoutDialogProps {
   open: boolean;
@@ -62,7 +56,7 @@ export interface CheckoutDialogProps {
   waiverText?: string;
   confirmLabel?: string;
   isProcessing?: boolean;
-  onConfirm: (data: CheckoutConfirmationData) => Promise<void> | void;
+  onConfirm?: (data: CheckoutConfirmationData) => Promise<void> | void;
   /**
    * Optional custom action render function to pass custom actions from outside.
    */
@@ -72,7 +66,7 @@ export interface CheckoutDialogProps {
     handleConfirm: () => void;
   }) => React.ReactNode;
   /**
-   * Unified 3-step flow props.
+   * Unified 2-step flow props.
    */
   isAuthenticated?: boolean;
   userEmail?: string | null;
@@ -112,7 +106,7 @@ function maskEmail(email: string): string {
 /* -------------------------------------------------------------------------- */
 
 interface StepperItem {
-  key: "auth" | "confirm" | "payment";
+  key: "auth" | "payment";
   label: string;
 }
 
@@ -131,14 +125,13 @@ const CheckoutDialogHeader = React.memo(function CheckoutDialogHeader({
 }: CheckoutDialogHeaderProps) {
   const t = useTranslations("checkout");
   const showStepper =
-    activeStep === "auth" ||
-    activeStep === "confirm" ||
-    activeStep === "payment";
+    (activeStep === "auth" || activeStep === "payment") &&
+    stepperItems.length > 1;
   const activeIdx = stepperItems.findIndex((item) => item.key === activeStep);
 
   return (
-    <div className="py-4 px-6 sm:px-7 border-b border-[#EAE4D8] bg-[#FAF8F5] shrink-0 space-y-3">
-      <DialogHeader className="gap-1 text-start pe-14 sm:pe-16">
+    <div className="py-3.5 sm:py-4 px-4 sm:px-7 border-b border-[#EAE4D8] bg-[#FAF8F5] shrink-0 space-y-3">
+      <DialogHeader className="gap-1 text-start pe-12 sm:pe-16">
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#9B7629] uppercase tracking-wider">
           <ShieldCheck size={14} className="text-[#9B7629]" />
           <span>{t("secureEnrolment")}</span>
@@ -201,6 +194,10 @@ const CheckoutDialogHeader = React.memo(function CheckoutDialogHeader({
   );
 });
 
+/*
+ * FULL CONFIRM STEP SUB-COMPONENTS COMMENTED OUT
+ * Replaced by compact summary + mandatory waiver checkbox directly above the inline Paddle payment form.
+ *
 interface CheckoutOrderSummaryCardProps {
   itemName: string;
   itemDescription: string;
@@ -221,7 +218,7 @@ const CheckoutOrderSummaryCard = React.memo(function CheckoutOrderSummaryCard({
   features,
 }: CheckoutOrderSummaryCardProps) {
   return (
-    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F5] p-4 sm:p-4.5 space-y-3 shadow-xs">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F5] p-3.5 sm:p-4 space-y-2.5 shadow-xs">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -275,96 +272,19 @@ const CheckoutOrderSummaryCard = React.memo(function CheckoutOrderSummaryCard({
   );
 });
 
-interface CheckoutRefundPolicyCardProps {
-  isAr: boolean;
-}
-
-const CheckoutRefundPolicyCard = React.memo(function CheckoutRefundPolicyCard({
-  isAr: _isAr,
-}: CheckoutRefundPolicyCardProps) {
+const CheckoutRefundPolicyCard = React.memo(function CheckoutRefundPolicyCard() {
   const t = useTranslations("checkout");
   return (
-    <div className="rounded-xl border border-emerald-200/90 bg-[#F0FDF4] p-3 sm:p-3.5 flex items-start gap-2.5 text-xs shadow-xs">
-      <ShieldCheck size={18} className="text-emerald-700 shrink-0 mt-0.5" />
+    <div className="rounded-xl border border-emerald-200/90 bg-[#F0FDF4] p-2.5 sm:p-3 flex items-start gap-2.5 text-xs shadow-xs">
+      <ShieldCheck size={17} className="text-emerald-700 shrink-0 mt-0.5" />
       <div className="space-y-0.5">
-        <strong className="font-semibold block text-emerald-950 text-xs sm:text-[12.5px]">
+        <strong className="font-semibold block text-emerald-950 text-xs">
           {t("refundGuaranteeTitle")}
         </strong>
-        <span className="text-[11px] sm:text-[11.5px] leading-relaxed block text-emerald-900/90">
+        <span className="text-[11px] leading-relaxed block text-emerald-900/90">
           {t("refundGuaranteeDesc")}
         </span>
       </div>
-    </div>
-  );
-});
-
-interface CheckoutWaiverSectionProps {
-  waiverAccepted: boolean;
-  hasAttemptedSubmit: boolean;
-  isProcessing: boolean;
-  waiverText: string;
-  isAr: boolean;
-  onToggle: (checked: boolean) => void;
-}
-
-const CheckoutWaiverSection = React.memo(function CheckoutWaiverSection({
-  waiverAccepted,
-  hasAttemptedSubmit,
-  isProcessing,
-  waiverText,
-  isAr: _isAr,
-  onToggle,
-}: CheckoutWaiverSectionProps) {
-  const t = useTranslations("checkout");
-  return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor="checkout-cancellation-waiver"
-        className={`flex items-start gap-3 p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer select-none ${
-          waiverAccepted
-            ? "border-[#D4AF37] bg-[#FEFDF9] ring-2 ring-[#D4AF37]/25 shadow-xs"
-            : hasAttemptedSubmit
-              ? "border-rose-400 bg-rose-50/90 ring-2 ring-rose-300/60 shadow-xs"
-              : "border-[#E5DEC9] bg-[#FAF8F5] hover:border-[#D4AF37]/70 hover:bg-[#FFFDF7]"
-        }`}
-      >
-        <input
-          type="checkbox"
-          id="checkout-cancellation-waiver"
-          required
-          aria-required="true"
-          checked={waiverAccepted}
-          onChange={(e) => onToggle(e.target.checked)}
-          disabled={isProcessing}
-          className="mt-1 size-4.5 rounded border-[#C5A059] text-[#1A365D] focus:ring-[#D4AF37]/40 accent-[#D4AF37] cursor-pointer shrink-0"
-        />
-        <div className="space-y-1 min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-rose-600 font-extrabold leading-none text-xs">
-              *
-            </span>
-
-            <span className="text-[11px] font-semibold text-[#8A6D2B]">
-              {t("mandatoryAgreement")}
-            </span>
-          </div>
-
-          <span className="text-xs sm:text-[12.5px] leading-relaxed text-[#1A365D] font-medium block">
-            {waiverText}
-          </span>
-          <span className="text-[11px] text-[#7A828E] block flex items-center gap-1 pt-0.5">
-            <HelpCircle size={11} className="inline shrink-0 text-[#8C939E]" />
-            <span>{t("regulatoryRequirement")}</span>
-          </span>
-        </div>
-      </label>
-
-      {hasAttemptedSubmit && !waiverAccepted && (
-        <div className="flex items-center gap-1.5 text-xs text-rose-600 px-1 font-medium animate-in fade-in">
-          <AlertCircle size={13} className="shrink-0" />
-          <span>{t("mustAcceptWaiver")}</span>
-        </div>
-      )}
     </div>
   );
 });
@@ -439,6 +359,76 @@ const CheckoutActionButtons = React.memo(function CheckoutActionButtons({
     </div>
   );
 });
+*/
+
+interface CheckoutWaiverSectionProps {
+  waiverAccepted: boolean;
+  hasAttemptedSubmit: boolean;
+  isProcessing: boolean;
+  waiverText: string;
+  onToggle: (checked: boolean) => void;
+}
+
+const CheckoutWaiverSection = React.memo(function CheckoutWaiverSection({
+  waiverAccepted,
+  hasAttemptedSubmit,
+  isProcessing,
+  waiverText,
+  onToggle,
+}: CheckoutWaiverSectionProps) {
+  const t = useTranslations("checkout");
+  return (
+    <div className="space-y-1.5">
+      <label
+        htmlFor="checkout-cancellation-waiver"
+        className={`flex items-start gap-3 p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
+          waiverAccepted
+            ? "border-[#D4AF37] bg-[#FEFDF9] ring-2 ring-[#D4AF37]/25 shadow-xs"
+            : hasAttemptedSubmit
+              ? "border-rose-400 bg-rose-50/90 ring-2 ring-rose-300/60 shadow-xs"
+              : "border-[#E5DEC9] bg-[#FAF8F5] hover:border-[#D4AF37]/70 hover:bg-[#FFFDF7]"
+        }`}
+      >
+        <input
+          type="checkbox"
+          id="checkout-cancellation-waiver"
+          required
+          aria-required="true"
+          checked={waiverAccepted}
+          onChange={(e) => onToggle(e.target.checked)}
+          disabled={isProcessing}
+          className="mt-1 size-4.5 rounded border-[#C5A059] text-[#1A365D] focus:ring-[#D4AF37]/40 accent-[#D4AF37] cursor-pointer shrink-0"
+        />
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-rose-600 font-extrabold leading-none text-xs">
+              *
+            </span>
+
+            <span className="text-[11px] font-semibold text-[#8A6D2B]">
+              {t("mandatoryAgreement")}
+            </span>
+          </div>
+
+          <span className="text-xs sm:text-[12.5px] leading-relaxed text-[#1A365D] font-medium block">
+            {waiverText}
+          </span>
+          <span className="text-[11px] text-[#7A828E] block flex items-center gap-1 pt-0.5">
+            <HelpCircle size={11} className="inline shrink-0 text-[#8C939E]" />
+            <span>{t("regulatoryRequirement")}</span>
+          </span>
+        </div>
+      </label>
+
+      {hasAttemptedSubmit && !waiverAccepted && (
+        <div className="flex items-center gap-1.5 text-xs text-rose-600 px-1 font-medium animate-in fade-in">
+          <AlertCircle size={13} className="shrink-0" />
+          <span>{t("mustAcceptWaiver")}</span>
+        </div>
+      )}
+    </div>
+  );
+});
 
 /* -------------------------------------------------------------------------- */
 /*                       MAIN CHECKOUT DIALOG COMPONENT                       */
@@ -450,18 +440,10 @@ export default function CheckoutDialog({
   title,
   subtitle,
   itemName,
-  itemDescription,
   price = "£147",
-  originalPrice = "£297",
-  priceBadge,
-  priceNote,
-  features,
   requireCancellationWaiver = true,
   waiverText,
-  confirmLabel,
   isProcessing = false,
-  onConfirm,
-  customActions,
   isAuthenticated = true,
   userEmail = null,
   courseSlug = "casc-academy",
@@ -480,30 +462,12 @@ export default function CheckoutDialog({
   const t = useTranslations("checkout");
 
   const resolvedItemName = itemName || t("defaultItemName");
-  const resolvedItemDescription =
-    itemDescription || t("defaultItemDescription");
-  const resolvedPriceBadge =
-    priceBadge !== undefined ? priceBadge : t("defaultPriceBadge");
-  const resolvedPriceNote =
-    priceNote !== undefined ? priceNote : t("defaultPriceNote");
   const resolvedWaiverText = waiverText || t("defaultWaiverText");
-  const resolvedFeatures = useMemo(() => {
-    if (features) return features;
-    try {
-      const defaultFeats = t.raw("defaultFeatures") as string[];
-      if (Array.isArray(defaultFeats) && defaultFeats.length > 0) {
-        return defaultFeats;
-      }
-    } catch {
-      // fallback
-    }
-    return DEFAULT_FEATURES;
-  }, [features, t]);
 
-  // Multi-step modal state
+  // Multi-step modal state (2 steps for guests: Account -> Payment; 1 screen for signed-in users)
   const [startedAsGuest, setStartedAsGuest] = useState(!isAuthenticated);
   const [step, setStep] = useState<ModalStep>(
-    isAuthenticated ? "confirm" : "auth",
+    isAuthenticated ? "payment" : "auth",
   );
   const [authMode, setAuthMode] = useState<"register" | "sign-in">("register");
   const [alreadyEnrolledContinueSlug, setAlreadyEnrolledContinueSlug] =
@@ -520,7 +484,7 @@ export default function CheckoutDialog({
     if (open) {
       const guest = !isAuthenticated;
       setStartedAsGuest(guest);
-      setStep(guest ? "auth" : "confirm");
+      setStep(guest ? "auth" : "payment");
       setAuthMode("register");
       setAlreadyEnrolledContinueSlug(null);
       setWaiverAccepted(false);
@@ -528,17 +492,7 @@ export default function CheckoutDialog({
     }
   }
 
-  // Advance to inline payment step once a transactionId is created
   const normalizedTxId = transactionId ?? null;
-  const [prevTransactionId, setPrevTransactionId] = useState<string | null>(
-    normalizedTxId,
-  );
-  if (normalizedTxId !== prevTransactionId) {
-    setPrevTransactionId(normalizedTxId);
-    if (open && normalizedTxId && step === "confirm") {
-      setStep("payment");
-    }
-  }
 
   // Sync external activating state when triggered
   const [prevIsActivating, setPrevIsActivating] = useState(isActivating);
@@ -548,8 +502,6 @@ export default function CheckoutDialog({
       setStep("activating");
     }
   }
-
-  const canProceed = !requireCancellationWaiver || waiverAccepted;
 
   const handleToggleWaiver = useCallback((checked: boolean) => {
     setWaiverAccepted(checked);
@@ -573,58 +525,22 @@ export default function CheckoutDialog({
         return;
       }
 
-      setStep("confirm");
+      setStep("payment");
     },
     [courseSlug, onAuthenticated],
   );
-
-  const handleConfirm = useCallback(async () => {
-    if (!canProceed) {
-      setHasAttemptedSubmit(true);
-      return;
-    }
-
-    if (normalizedTxId) {
-      setStep("payment");
-      await onConfirm({
-        waiverAccepted,
-        waiverText: resolvedWaiverText,
-        acceptedAt: new Date().toISOString(),
-      });
-      return;
-    }
-
-    await onConfirm({
-      waiverAccepted,
-      waiverText: resolvedWaiverText,
-      acceptedAt: new Date().toISOString(),
-    });
-  }, [
-    canProceed,
-    normalizedTxId,
-    onConfirm,
-    waiverAccepted,
-    resolvedWaiverText,
-  ]);
 
   const handleInlinePaymentCompleted = useCallback(() => {
     setStep("activating");
     onPaymentCompleted?.();
   }, [onPaymentCompleted]);
 
-  const handleBackToConfirm = useCallback(() => {
-    closePaddleCheckout();
-    setStep("confirm");
-  }, []);
-
   const handleRetryInlineCheckout = useCallback(() => {
     closePaddleCheckout();
-    setStep("confirm");
     onRetryCheckout?.();
   }, [onRetryCheckout]);
 
-  const isLocked =
-    isProcessing || (step === "activating" && !activationTimedOut);
+  const isLocked = step === "activating" && !activationTimedOut;
 
   const handleDialogOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -641,14 +557,13 @@ export default function CheckoutDialog({
   );
 
   const stepperItems = useMemo<StepperItem[]>(() => {
-    const base: StepperItem[] = [
-      { key: "confirm", label: t("steps.confirm") },
-      { key: "payment", label: t("steps.payment") },
-    ];
     if (startedAsGuest) {
-      return [{ key: "auth", label: t("steps.account") }, ...base];
+      return [
+        { key: "auth", label: t("steps.account") },
+        { key: "payment", label: t("steps.payment") },
+      ];
     }
-    return base;
+    return [];
   }, [startedAsGuest, t]);
 
   const { headerTitle, headerSubtitle } = useMemo(() => {
@@ -662,8 +577,8 @@ export default function CheckoutDialog({
     }
     if (step === "payment") {
       return {
-        headerTitle: t("paymentTitle"),
-        headerSubtitle: t("paymentSubtitle"),
+        headerTitle: title || t("paymentTitle"),
+        headerSubtitle: subtitle || t("paymentSubtitle"),
       };
     }
     if (step === "already_enrolled") {
@@ -684,15 +599,10 @@ export default function CheckoutDialog({
           };
     }
     return {
-      headerTitle: title || t("reviewTitle"),
-      headerSubtitle: subtitle || t("reviewSubtitle"),
+      headerTitle: title || t("paymentTitle"),
+      headerSubtitle: subtitle || t("paymentSubtitle"),
     };
   }, [activationTimedOut, authMode, step, subtitle, t, title]);
-
-  const resolvedConfirmLabel = useMemo(
-    () => confirmLabel || t("enrolAndPay", { price }),
-    [confirmLabel, t, price],
-  );
 
   const academyHref = alreadyEnrolledContinueSlug
     ? `/${locale}/academy/courses/${courseSlug}/learn/${alreadyEnrolledContinueSlug}`
@@ -703,11 +613,11 @@ export default function CheckoutDialog({
       <DialogContent
         dir={isAr ? "rtl" : "ltr"}
         showCloseButton={!isLocked}
-        className={`!w-[94vw] ${
+        className={`!w-[calc(100vw-1rem)] sm:!w-[94vw] ${
           step === "payment"
             ? "!max-w-[680px] sm:!max-w-[680px] md:!max-w-[700px]"
             : "!max-w-[620px] sm:!max-w-[620px] md:!max-w-[640px]"
-        } !max-h-[92vh] !p-0 overflow-hidden flex flex-col !border !border-[#E5DEC9] !bg-white !text-[#23303F] shadow-2xl !rounded-3xl !ring-0 ${
+        } !max-h-[92dvh] !p-0 overflow-hidden flex flex-col !border !border-[#E5DEC9] !bg-white !text-[#23303F] shadow-2xl !rounded-3xl !ring-0 ${
           isAr
             ? "[&_[data-slot=dialog-close]]:!top-4 [&_[data-slot=dialog-close]]:!left-4 [&_[data-slot=dialog-close]]:!right-auto"
             : "[&_[data-slot=dialog-close]]:!top-4 [&_[data-slot=dialog-close]]:!right-4 [&_[data-slot=dialog-close]]:!left-auto"
@@ -722,7 +632,7 @@ export default function CheckoutDialog({
         />
 
         {/* Scrollable body content */}
-        <div className="p-5 sm:p-6 space-y-3.5 overflow-y-auto max-h-[calc(92vh-120px)] bg-white no-scrollbar">
+        <div className="p-3.5 sm:p-6 space-y-3.5 flex-1 min-h-0 overflow-y-auto bg-white no-scrollbar">
           {step === "auth" && (
             <QuickAuthStep
               mode={authMode}
@@ -756,84 +666,52 @@ export default function CheckoutDialog({
             </div>
           )}
 
-          {step === "confirm" && (
+          {/*
+            FULL CONFIRM STEP COMMENTED OUT
+            Replaced by compact order summary + mandatory waiver checkbox directly above the Paddle inline form in step === "payment".
             <>
               {userEmail && (
                 <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-[#F0FDF4] px-3 py-1 text-[11px] font-semibold text-emerald-900">
-                  <CheckCircle2
-                    size={13}
-                    className="text-emerald-700 shrink-0"
-                  />
-                  <span>
-                    {t("signedInAs", { email: maskEmail(userEmail) })}
-                  </span>
+                  <CheckCircle2 size={13} className="text-emerald-700 shrink-0" />
+                  <span>{t("signedInAs", { email: maskEmail(userEmail) })}</span>
                 </div>
               )}
 
-              {/* Memoized Order Summary Card */}
-              <CheckoutOrderSummaryCard
-                itemName={resolvedItemName}
-                itemDescription={resolvedItemDescription}
-                price={price}
-                originalPrice={originalPrice}
-                priceBadge={resolvedPriceBadge}
-                priceNote={resolvedPriceNote}
-                features={resolvedFeatures}
-              />
-
-              {/* Memoized 14-Day Refund Guarantee Callout */}
-              <CheckoutRefundPolicyCard isAr={isAr} />
-
-              {/* Memoized Statutory Cancellation Waiver Checkbox */}
-              {requireCancellationWaiver && (
-                <CheckoutWaiverSection
-                  waiverAccepted={waiverAccepted}
-                  hasAttemptedSubmit={hasAttemptedSubmit}
-                  isProcessing={isProcessing}
-                  waiverText={resolvedWaiverText}
-                  isAr={isAr}
-                  onToggle={handleToggleWaiver}
-                />
-              )}
-
-              {/* Checkout preparation error */}
-              {checkoutError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50/90 p-3 flex items-start gap-2 text-xs text-rose-800"
-                >
-                  <AlertCircle
-                    size={15}
-                    className="text-rose-600 shrink-0 mt-0.5"
-                  />
-                  <span className="font-medium leading-relaxed">
-                    {checkoutError}
-                  </span>
-                </div>
-              )}
-
-              {/* Memoized Action buttons */}
-              <CheckoutActionButtons
-                canProceed={canProceed}
-                isProcessing={isProcessing}
-                confirmLabel={resolvedConfirmLabel}
-                isAr={isAr}
-                onConfirm={handleConfirm}
-                waiverAccepted={waiverAccepted}
-                customActions={customActions}
-              />
+              <CheckoutOrderSummaryCard ... />
+              <CheckoutRefundPolicyCard />
+              {requireCancellationWaiver && <CheckoutWaiverSection ... />}
+              {checkoutError && (...)}
+              <CheckoutActionButtons ... />
             </>
-          )}
+          */}
 
-          {step === "payment" && normalizedTxId && (
+          {step === "payment" && (
             <InlinePaddlePaymentStep
-              key={normalizedTxId}
               transactionId={normalizedTxId}
+              isPreparing={isProcessing}
+              checkoutError={checkoutError}
               customerEmail={userEmail}
+              maskedEmailLabel={
+                userEmail
+                  ? t("signedInAs", { email: maskEmail(userEmail) })
+                  : null
+              }
               itemName={resolvedItemName}
               fallbackPrice={price}
               locale={resolvedLocale}
-              onBack={handleBackToConfirm}
+              waiverSlot={
+                requireCancellationWaiver ? (
+                  <CheckoutWaiverSection
+                    waiverAccepted={waiverAccepted}
+                    hasAttemptedSubmit={hasAttemptedSubmit}
+                    isProcessing={false}
+                    waiverText={resolvedWaiverText}
+                    onToggle={handleToggleWaiver}
+                  />
+                ) : null
+              }
+              isLockedByWaiver={requireCancellationWaiver && !waiverAccepted}
+              onLockedClick={() => setHasAttemptedSubmit(true)}
               onCompleted={handleInlinePaymentCompleted}
               onRetryCheckout={handleRetryInlineCheckout}
             />

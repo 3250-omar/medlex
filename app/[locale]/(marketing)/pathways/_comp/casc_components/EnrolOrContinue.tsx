@@ -22,6 +22,7 @@ export type EnrolOrContinueProps = {
   overridePrice?: string;
   selectedPackageInfo?: string;
   sessionCount?: number;
+  placement?: string;
 };
 
 export default function EnrolOrContinue({
@@ -34,6 +35,7 @@ export default function EnrolOrContinue({
   overridePrice,
   selectedPackageInfo,
   sessionCount,
+  placement,
 }: EnrolOrContinueProps) {
   const t = useTranslations("enrolOrContinue");
   const buttonLabel = label || t("defaultLabel");
@@ -60,6 +62,7 @@ export default function EnrolOrContinue({
       itemPrice={overridePrice || formattedPrice}
       selectedPackageInfo={selectedPackageInfo}
       sessionCount={sessionCount}
+      placement={placement}
     >
       {buttonLabel}
     </SubscribeButton>

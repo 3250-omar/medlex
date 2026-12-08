@@ -43,6 +43,7 @@ export default function SubscribeButton({
   waiverText = DEFAULT_CANCELLATION_WAIVER_TEXT,
   isWaitlist = pathway !== "casc-academy",
   selectedPackageInfo,
+  placement,
   /* sessionCount = 0, */
 }: {
   children: React.ReactNode;
@@ -57,6 +58,7 @@ export default function SubscribeButton({
   waiverText?: string;
   isWaitlist?: boolean;
   selectedPackageInfo?: string;
+  placement?: string;
   sessionCount?: number;
 }) {
   const locale = useLocale();
@@ -179,8 +181,15 @@ export default function SubscribeButton({
   const handleAuthenticated = useCallback(
     (freshUser: CurrentUser | null, fallbackEmail: string) => {
       setResolvedEmail(freshUser?.email ?? fallbackEmail);
+
+      const alreadyEnrolled = freshUser?.enrolledCourses?.some(
+        (c) => c.slug === pathway && c.status === "active",
+      );
+      if (!alreadyEnrolled) {
+        void createCheckoutSession(true);
+      }
     },
-    [],
+    [createCheckoutSession, pathway],
   );
 
   const handlePaymentCompleted = useCallback(async () => {
@@ -213,7 +222,7 @@ export default function SubscribeButton({
     trackEvent("click_cta_subscription", {
       cta_name: courseTitle,
       pathway,
-      placement: isWaitlist ? "waitlist_button" : "subscribe_button",
+      placement: placement || (isWaitlist ? "waitlist_button" : "subscribe_button"),
       price: itemPrice,
     });
 
@@ -226,8 +235,10 @@ export default function SubscribeButton({
     }
 
     handleResetSession();
-    idempotencyKeyRef.current = crypto.randomUUID();
     setShowCheckout(true);
+    if (user) {
+      void createCheckoutSession(true);
+    }
   }
 
   const handleWaitlistSubmit = async (e: React.FormEvent) => {
@@ -272,13 +283,13 @@ export default function SubscribeButton({
       <button
         type="button"
         onClick={handleClick}
-        disabled={!hasHydrated || isLoading || isCheckoutOpening}
+        disabled={!hasHydrated || isLoading}
         className={
           className ||
           "btn btn-gold !rounded-full !min-h-12 !px-7 font-body text-sm font-semibold text-navy inline-flex items-center justify-center transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
         }
       >
-        {isCheckoutOpening ? "…" : children}
+        {children}
         {showArrow && (
           <span className="ms-3" aria-hidden="true">
             →
@@ -388,7 +399,7 @@ export default function SubscribeButton({
         </DialogContent>
       </Dialog>
 
-      {/* Unified 3-Step Checkout Modal */}
+      {/* Unified 2-Step Checkout Modal */}
       <CheckoutDialog
         open={showCheckout}
         onOpenChange={setShowCheckout}
@@ -397,7 +408,6 @@ export default function SubscribeButton({
         requireCancellationWaiver={requireCancellationWaiver}
         waiverText={waiverText}
         isProcessing={isCheckoutOpening}
-        onConfirm={() => createCheckoutSession(false)}
         isAuthenticated={Boolean(user)}
         userEmail={user?.email ?? resolvedEmail}
         courseSlug={pathway}

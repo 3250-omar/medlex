@@ -196,7 +196,7 @@ export default function QuickAuthStep({
     Boolean(formError && /already|registered|exists/i.test(formError));
 
   const inputBaseClass =
-    "w-full h-11 rounded-xl border bg-white text-sm text-[#1A365D] placeholder:text-[#949BA3] focus:outline-none focus:ring-2 transition-all disabled:opacity-60";
+    "w-full h-11 rounded-xl border bg-white text-base sm:text-sm text-[#1A365D] placeholder:text-[#949BA3] focus:outline-none focus:ring-2 transition-all disabled:opacity-60";
 
   return (
     <div className="space-y-4">

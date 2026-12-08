@@ -39,7 +39,10 @@ export interface EnrollmentSuccessEventParams extends BaseEventParams {
 export type MedLexEventName =
   | "download_examiner_briefing"
   | "download_examiner_error_log"
+  | "download_course_guide"
   | "view_station_7_2_preview"
+  | "click_cta_free_station"
+  | "click_cta_watch_video"
   | "click_cta_subscription"
   | "course_enrollment_success"
   | (string & {});
@@ -63,14 +66,23 @@ const reportedPurchases = new Set<string>();
 
 /** Report successful account creation; Ads sign-up conversion is optional. */
 export function trackSignUp(userId: string): boolean {
-  const tracked = trackEvent("sign_up", { method: "email" }, {
-    dedupeKey: `sign_up_${userId}`,
-  });
+  const tracked = trackEvent(
+    "sign_up",
+    { method: "email" },
+    {
+      dedupeKey: `sign_up_${userId}`,
+    },
+  );
   if (!tracked || typeof window.gtag !== "function") return tracked;
 
   const adsId = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID;
   const label = process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL;
-  if (adsId && /^AW-\d+$/.test(adsId) && label && /^[A-Za-z0-9_-]+$/.test(label)) {
+  if (
+    adsId &&
+    /^AW-\d+$/.test(adsId) &&
+    label &&
+    /^[A-Za-z0-9_-]+$/.test(label)
+  ) {
     const key = `medlex_ads_signup_${adsId}_${userId}`;
     try {
       if (window.localStorage.getItem(key) === "1") return tracked;
@@ -78,7 +90,11 @@ export function trackSignUp(userId: string): boolean {
       // Continue without persistent deduplication when storage is disabled.
     }
     window.gtag("event", "conversion", { send_to: `${adsId}/${label}` });
-    try { window.localStorage.setItem(key, "1"); } catch { /* Storage may be disabled. */ }
+    try {
+      window.localStorage.setItem(key, "1");
+    } catch {
+      /* Storage may be disabled. */
+    }
   }
   return tracked;
 }
@@ -93,11 +109,19 @@ export function trackVerifiedPurchase(purchase: VerifiedPurchase): boolean {
   let reported = false;
   const hasReported = (key: string) => {
     if (reportedPurchases.has(key)) return true;
-    try { return window.localStorage.getItem(key) === "1"; } catch { return false; }
+    try {
+      return window.localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
   };
   const markReported = (key: string) => {
     reportedPurchases.add(key);
-    try { window.localStorage.setItem(key, "1"); } catch { /* Storage may be disabled. */ }
+    try {
+      window.localStorage.setItem(key, "1");
+    } catch {
+      /* Storage may be disabled. */
+    }
   };
 
   if (gaId && /^G-[A-Z0-9]+$/.test(gaId)) {

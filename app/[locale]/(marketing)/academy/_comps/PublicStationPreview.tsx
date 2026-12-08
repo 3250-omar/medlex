@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   initCascInteractiveEngine,
   STATION_7_2_EXAM,
@@ -11,18 +12,53 @@ import {
 import "./cascEditorial.css";
 import { sanitizeLessonHtml } from "./lessonSanitizer";
 import { trackEvent } from "@/lib/analytics/events";
+import EnrolOrContinue from "@/app/[locale]/(marketing)/pathways/_comp/casc_components/EnrolOrContinue";
+import {
+  useCurrentUser,
+  useEnrolledCourses,
+} from "@/app/[locale]/(marketing)/_apiCalls/academyQueries";
 
 export type PreviewUnit = {
   title: string;
   assessments?: RawAssessment[];
   content_blocks: Array<{ sort_order: number; content: { html?: string } }>;
 };
-type Props = { locale: string; initialUnit?: PreviewUnit | null };
+type Props = {
+  locale: string;
+  initialUnit?: PreviewUnit | null;
+  courseData?: { price: number; currency: string } | null;
+};
 
-export default function PublicStationPreview({ locale, initialUnit }: Props) {
+type PortalMounts = {
+  hero: HTMLDivElement | null;
+  modebar: HTMLDivElement | null;
+  done: HTMLDivElement | null;
+};
+
+export default function PublicStationPreview({
+  locale,
+  initialUnit,
+  courseData,
+}: Props) {
   const [unit, setUnit] = useState<PreviewUnit | null>(initialUnit ?? null);
   const [error, setError] = useState(false);
+  const [portalMounts, setPortalMounts] = useState<PortalMounts>({
+    hero: null,
+    modebar: null,
+    done: null,
+  });
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const { data: user } = useCurrentUser();
+  const { data: fallbackEnrolledCourses } = useEnrolledCourses(
+    Boolean(user && !user.enrolledCourses),
+  );
+  const enrolledCourses = user?.enrolledCourses ?? fallbackEnrolledCourses;
+  const cascEnrolment = enrolledCourses?.find(
+    (c) => c.slug === "casc-academy" && c.status === "active",
+  );
+  const continueSlug =
+    cascEnrolment?.currentUnitSlug ?? cascEnrolment?.firstUnitSlug;
 
   useEffect(() => {
     trackEvent(
@@ -50,13 +86,81 @@ export default function PublicStationPreview({ locale, initialUnit }: Props) {
     const root = containerRef.current;
     if (!root || !unit) return;
 
+    let disposed = false;
+
+    const heroHeaderWrap = root.querySelector<HTMLElement>("header .wrap");
+    let heroMount: HTMLDivElement | null = null;
+    if (heroHeaderWrap) {
+      heroMount = document.createElement("div");
+      heroMount.dataset.cascPortal = "hero";
+      const lensEl = heroHeaderWrap.querySelector(".lens");
+      if (lensEl && lensEl.parentElement === heroHeaderWrap) {
+        lensEl.insertAdjacentElement("afterend", heroMount);
+      } else {
+        heroHeaderWrap.appendChild(heroMount);
+      }
+    }
+
+    const modebarWrap = root.querySelector<HTMLElement>(
+      ".modebar .wrap, .rail .wrap",
+    );
+    let modebarMount: HTMLDivElement | null = null;
+    if (modebarWrap) {
+      modebarMount = document.createElement("div");
+      modebarMount.dataset.cascPortal = "modebar";
+      modebarMount.style.marginInlineStart = "auto";
+      modebarMount.style.flexShrink = "0";
+      modebarWrap.appendChild(modebarMount);
+    }
+
     const completionLink = root.querySelector<HTMLAnchorElement>(
       ".done a.btn, .done .mark, .done a[href]",
     );
+    let doneMount: HTMLDivElement | null = null;
+    let doneActionsRow: HTMLDivElement | null = null;
+    const originalParent = completionLink?.parentNode ?? null;
+    const originalNextSibling = completionLink?.nextSibling ?? null;
+    const originalStyle = completionLink?.getAttribute("style") ?? null;
+
     if (completionLink) {
       completionLink.href = `/${locale}/pathways/casc-academy`;
       completionLink.textContent = "Continue to the CASC Academy";
+
+      doneActionsRow = document.createElement("div");
+      doneActionsRow.className =
+        "mt-6 flex flex-wrap items-center justify-center gap-3";
+      completionLink.parentNode?.insertBefore(doneActionsRow, completionLink);
+      doneActionsRow.appendChild(completionLink);
+
+      completionLink.style.marginTop = "0";
+      completionLink.style.marginBottom = "0";
+      completionLink.style.display = "inline-flex";
+      completionLink.style.alignItems = "center";
+      completionLink.style.justifyContent = "center";
+      completionLink.style.minHeight = "48px";
+      completionLink.style.padding = "0 24px";
+      completionLink.style.borderRadius = "9999px";
+      completionLink.style.border = "1.5px solid rgba(255, 255, 255, 0.35)";
+      completionLink.style.background = "rgba(255, 255, 255, 0.08)";
+      completionLink.style.color = "#ffffff";
+      completionLink.style.fontWeight = "600";
+      completionLink.style.fontSize = "14px";
+      completionLink.style.textDecoration = "none";
+
+      doneMount = document.createElement("div");
+      doneMount.dataset.cascPortal = "done";
+      doneActionsRow.appendChild(doneMount);
     }
+
+    queueMicrotask(() => {
+      if (!disposed) {
+        setPortalMounts({
+          hero: heroMount,
+          modebar: modebarMount,
+          done: doneMount,
+        });
+      }
+    });
 
     const acts = { reveal: 0, quiz: 0, exam: 0, finish: 0 };
     const sections = Array.from(
@@ -235,6 +339,23 @@ export default function PublicStationPreview({ locale, initialUnit }: Props) {
     updateProgress();
 
     return () => {
+      disposed = true;
+      heroMount?.remove();
+      modebarMount?.remove();
+      doneMount?.remove();
+      if (doneActionsRow && completionLink && originalParent) {
+        if (originalNextSibling && originalNextSibling.parentNode === originalParent) {
+          originalParent.insertBefore(completionLink, originalNextSibling);
+        } else {
+          originalParent.appendChild(completionLink);
+        }
+        if (originalStyle !== null) {
+          completionLink.setAttribute("style", originalStyle);
+        } else {
+          completionLink.removeAttribute("style");
+        }
+        doneActionsRow.remove();
+      }
       observer.disconnect();
       root.removeEventListener("click", handlePreviewClicks);
       cleanupExamEngine();
@@ -246,7 +367,10 @@ export default function PublicStationPreview({ locale, initialUnit }: Props) {
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((block) => block.content.html ?? "")
       .join("\n") ?? "";
-  const sanitizedHtml = sanitizeLessonHtml(html);
+  const markup = useMemo(
+    () => ({ __html: sanitizeLessonHtml(html) }),
+    [html],
+  );
   return (
     <main className="casc-experience min-h-screen bg-white" dir="ltr" lang="en">
       {!unit && !error ? (
@@ -267,9 +391,63 @@ export default function PublicStationPreview({ locale, initialUnit }: Props) {
         <div
           ref={containerRef}
           className="casc-content-mount"
-          dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+          dangerouslySetInnerHTML={markup}
         />
       ) : null}
+
+      {portalMounts.hero
+        ? createPortal(
+            <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/35 bg-[#142a49]/85 px-5 py-3.5">
+              <div className="space-y-0.5">
+                <div className="text-sm font-semibold text-white">
+                  Want all 43 CASC stations &amp; timed Exam Mode?
+                </div>
+                <div className="text-xs text-[#d7dee8]">
+                  Immediate access · 14-day refund policy
+                </div>
+              </div>
+              <EnrolOrContinue
+                locale={locale}
+                cascEnrolment={cascEnrolment}
+                continueSlug={continueSlug}
+                courseData={courseData}
+                placement="station_preview_hero"
+                className="!min-h-11 !px-6 !rounded-full !bg-[#D4AF37] hover:!bg-[#C9A22F] !text-[#1A365D] font-bold text-sm shadow-md shadow-[#D4AF37]/20 inline-flex items-center justify-center whitespace-nowrap transition-transform hover:-translate-y-0.5 cursor-pointer"
+              />
+            </div>,
+            portalMounts.hero,
+          )
+        : null}
+
+      {portalMounts.modebar
+        ? createPortal(
+            <EnrolOrContinue
+              locale={locale}
+              label="Enrol Now"
+              cascEnrolment={cascEnrolment}
+              continueSlug={continueSlug}
+              courseData={courseData}
+              placement="station_preview_modebar"
+              className="!min-h-9 !px-4 !py-1.5 !rounded-full !bg-[#D4AF37] hover:!bg-[#C9A22F] !text-[#1A365D] font-bold text-xs shadow-sm inline-flex items-center justify-center whitespace-nowrap transition-transform hover:-translate-y-0.5 cursor-pointer"
+            />,
+            portalMounts.modebar,
+          )
+        : null}
+
+      {portalMounts.done
+        ? createPortal(
+            <EnrolOrContinue
+              locale={locale}
+              label="Enrol Now"
+              cascEnrolment={cascEnrolment}
+              continueSlug={continueSlug}
+              courseData={courseData}
+              placement="station_preview_done"
+              className="!min-h-12 !px-7 !rounded-full !bg-[#D4AF37] hover:!bg-[#C9A22F] !text-[#1A365D] font-bold text-sm shadow-lg shadow-[#D4AF37]/25 inline-flex items-center justify-center whitespace-nowrap transition-transform hover:-translate-y-0.5 cursor-pointer"
+            />,
+            portalMounts.done,
+          )
+        : null}
     </main>
   );
 }

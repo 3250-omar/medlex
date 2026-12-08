@@ -1935,7 +1935,16 @@
     "quotaExhaustedTitle": "Session Quota Completed",
     "quotaExhaustedDesc": "1-on-1 private coaching sessions are launching soon as a separate service with dedicated booking.",
     "viewBundlesCta": "View Enrolment & Session Bundles",
-    "availableQuota": "Available Quota: {count, plural, =1 {1 session} other {# sessions}}"
+    "availableQuota": "Available Quota: {count, plural, =1 {1 session} other {# sessions}}",
+    "watchVideoCta": "Watch how it works",
+    "heroSubNote": "One payment · 6 months' access · start the same day on your phone, tablet or laptop",
+    "videoBadge": "Course walkthrough · 6 months' access",
+    "videoPlayLabel": "Play CASC Academy introduction video",
+    "videoCloseLabel": "Close video",
+    "step1ShortDesc": "All 43 stations from your first login, on any device.",
+    "step2ShortDesc": "Read, decide and practise each station in timed exam mode.",
+    "step3ShortDesc": "Three-person practice sessions: candidate, role-player and observer.",
+    "heroSubtitleShort": "43 interactive stations, each shown failed two ways and passed once — with the examiner's reasoning at every decision."
   },
   "cascHowStationWorks": {
     "title": "How a station works",
@@ -2391,7 +2400,13 @@
     "activatingDesc": "Activating your course access now — this usually takes just a moment...",
     "activatingPendingTitle": "Payment Confirmed — Access Finalizing",
     "activatingPendingDesc": "Your payment went through! Access is finishing setup in the background. You can head to the Academy now.",
-    "openAcademyNow": "Open Course Now"
+    "openAcademyNow": "Open Course Now",
+    "paymentReviewTitle": "Confirm & Pay",
+    "paymentReviewSubtitle": "Review your enrolment details and proceed directly to secure payment.",
+    "termsAcceptedBadge": "14-day refund policy · Immediate access terms accepted",
+    "backToDetails": "Back to summary",
+    "unlockPaymentHint": "Check the box above to unlock payment",
+    "refundGuaranteeCompact": "14-day fair refund policy included"
   },
   "marquee": {
     "ariaLabel": "MedLex areas of expertise",

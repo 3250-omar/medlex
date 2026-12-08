@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import {
   createLocalizedMetadata,
   CANONICAL_ORIGIN,
@@ -12,6 +13,7 @@ import {
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import PublicStationPreview from "../../_comps/PublicStationPreview";
 import { getPublicPreviewStation } from "@/lib/academy/preview";
+import { fetchCourseCountryPrice } from "@/lib/courses/pricing";
 
 interface StationPreviewPageProps {
   params: Promise<{ locale: string }>;
@@ -28,7 +30,18 @@ export default async function StationPreviewPage({
   params,
 }: StationPreviewPageProps) {
   const { locale } = await params;
-  const unit = await getPublicPreviewStation();
+  const headersList = await headers();
+  const countryCode = (
+    headersList.get("x-user-country") ||
+    headersList.get("x-vercel-ip-country") ||
+    headersList.get("cf-ipcountry") ||
+    "EG"
+  ).toUpperCase();
+
+  const [unit, courseData] = await Promise.all([
+    getPublicPreviewStation(),
+    fetchCourseCountryPrice("casc-academy", countryCode),
+  ]);
   const isAr = locale === "ar";
 
   const breadcrumbs = [
@@ -61,7 +74,11 @@ export default async function StationPreviewPage({
           <Breadcrumbs items={breadcrumbs} />
         </div>
       </div>
-      <PublicStationPreview locale={locale} initialUnit={unit} />
+      <PublicStationPreview
+        locale={locale}
+        initialUnit={unit}
+        courseData={courseData}
+      />
     </>
   );
 }
