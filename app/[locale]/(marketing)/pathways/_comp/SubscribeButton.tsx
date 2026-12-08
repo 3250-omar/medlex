@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useContext, useState, useSyncExternalStore } from "react";
-import { useLocale } from "next-intl";
-import { InterestDialogContext } from "@/components/marketing/InterestDialog";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import CheckoutDialog, {
   DEFAULT_CANCELLATION_WAIVER_TEXT,
 } from "@/components/checkout/CheckoutDialog";
@@ -13,11 +12,7 @@ import {
   useCurrentUser,
 } from "../../_apiCalls/academyQueries";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/api/client";
-import {
-  closePaddleCheckout,
-  openPaddleCheckout,
-} from "@/lib/payments/paddle/client";
+import { ApiError, apiRequest } from "@/lib/api/client";
 import { trackEvent } from "@/lib/analytics/events";
 import { recordCheckoutVisit } from "@/lib/analytics/checkout-attribution";
 import {
@@ -66,8 +61,8 @@ export default function SubscribeButton({
 }) {
   const locale = useLocale();
   const isAr = locale === "ar";
+  const tCheckout = useTranslations("checkout");
   const queryClient = useQueryClient();
-  const dialog = useContext(InterestDialogContext);
   const { data: user, isLoading } = useCurrentUser();
   const [isCheckoutOpening, setIsCheckoutOpening] = useState(false);
   const hasHydrated = useSyncExternalStore(
@@ -77,6 +72,16 @@ export default function SubscribeButton({
   );
 
   const [showCheckout, setShowCheckout] = useState(false);
+  const [checkoutSession, setCheckoutSession] = useState<{
+    purchaseId: string;
+    transactionId: string;
+  } | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [resolvedEmail, setResolvedEmail] = useState<string | null>(null);
+  const [isActivating, setIsActivating] = useState(false);
+  const [activationTimedOut, setActivationTimedOut] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
   const [showWaitlist, setShowWaitlist] = useState(false);
   const [waitlistName, setWaitlistName] = useState("");
   const [waitlistEmail, setWaitlistEmail] = useState("");
@@ -88,6 +93,15 @@ export default function SubscribeButton({
     (pathway === "casc-academy"
       ? "The CASC Academy — Complete Access"
       : "Course Enrolment");
+
+  const handleResetSession = useCallback(() => {
+    setCheckoutSession(null);
+    setCheckoutError(null);
+    setIsActivating(false);
+    setActivationTimedOut(false);
+    setResolvedEmail(null);
+    idempotencyKeyRef.current = null;
+  }, []);
 
   const refreshPaidEnrollment = useCallback(async () => {
     const retryDelays = [0, 1_000, 2_000, 4_000, 8_000];
@@ -104,54 +118,97 @@ export default function SubscribeButton({
     }
     return false;
   }, [pathway, queryClient]);
-  const completeSubscription = useCallback(async () => {
-    setIsCheckoutOpening(true);
-    try {
-      await recordCheckoutVisit();
-      const result = await apiRequest<{
-        purchaseId: string;
-        transactionId: string;
-        checkoutUrl: string;
-        status: string;
-      }>(`/api/courses/${pathway}/checkout`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": crypto.randomUUID(),
-        },
-        // Standalone online course checkout; coaching sessions are handled separately
-        // body: JSON.stringify({ sessionCount }),
-        body: JSON.stringify({ sessionCount: 0 }),
-      });
 
-      if (pathway === "casc-academy") {
-        rememberPendingCascPurchase(result.purchaseId);
-        window.dispatchEvent(new Event(PENDING_CASC_PURCHASE_EVENT));
+  const createCheckoutSession = useCallback(
+    async (forceFresh = false) => {
+      if (!forceFresh && checkoutSession?.transactionId) {
+        setCheckoutError(null);
+        return;
       }
 
-      await openPaddleCheckout({
-        transactionId: result.transactionId,
-        locale: isAr ? "ar" : "en",
-        onEvent: (event) => {
-          if (event.name === "checkout.completed") {
-            closePaddleCheckout();
-            setShowCheckout(false);
-            window.dispatchEvent(new Event(PENDING_CASC_PURCHASE_EVENT));
-            void refreshPaidEnrollment().then((enrolled) => {
-              if (enrolled) {
-                triggerCourseWelcomeModal({ courseSlug: pathway, courseTitle });
-                onSuccess?.();
-              }
-            });
-          }
-        },
-      });
-    } catch (err) {
-      console.error("[SubscribeButton] Checkout error:", err);
-    } finally {
-      setIsCheckoutOpening(false);
+      if (forceFresh) {
+        setCheckoutSession(null);
+        idempotencyKeyRef.current = crypto.randomUUID();
+      }
+
+      setIsCheckoutOpening(true);
+      setCheckoutError(null);
+      try {
+        await recordCheckoutVisit();
+        if (!idempotencyKeyRef.current) {
+          idempotencyKeyRef.current = crypto.randomUUID();
+        }
+        const result = await apiRequest<{
+          purchaseId: string;
+          transactionId: string;
+          checkoutUrl: string;
+          status: string;
+        }>(`/api/courses/${pathway}/checkout`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKeyRef.current,
+          },
+          // Standalone online course checkout; coaching sessions are handled separately
+          // body: JSON.stringify({ sessionCount }),
+          body: JSON.stringify({ sessionCount: 0 }),
+        });
+
+        if (pathway === "casc-academy") {
+          rememberPendingCascPurchase(result.purchaseId);
+          window.dispatchEvent(new Event(PENDING_CASC_PURCHASE_EVENT));
+        }
+
+        setCheckoutSession({
+          purchaseId: result.purchaseId,
+          transactionId: result.transactionId,
+        });
+      } catch (err) {
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : tCheckout("checkoutErrorFallback");
+        setCheckoutError(message);
+      } finally {
+        setIsCheckoutOpening(false);
+      }
+    },
+    [checkoutSession?.transactionId, pathway, tCheckout],
+  );
+
+  const handleAuthenticated = useCallback(
+    (freshUser: CurrentUser | null, fallbackEmail: string) => {
+      setResolvedEmail(freshUser?.email ?? fallbackEmail);
+    },
+    [],
+  );
+
+  const handlePaymentCompleted = useCallback(async () => {
+    setIsActivating(true);
+    setActivationTimedOut(false);
+    window.dispatchEvent(new Event(PENDING_CASC_PURCHASE_EVENT));
+
+    const enrolled = await refreshPaidEnrollment();
+    if (enrolled) {
+      setShowCheckout(false);
+      handleResetSession();
+      triggerCourseWelcomeModal({ courseSlug: pathway, courseTitle });
+      onSuccess?.();
+    } else {
+      setActivationTimedOut(true);
     }
-  }, [courseTitle, isAr, onSuccess, pathway, refreshPaidEnrollment /*, sessionCount */]);
+  }, [
+    courseTitle,
+    handleResetSession,
+    onSuccess,
+    pathway,
+    refreshPaidEnrollment,
+  ]);
+
+  const handleRetryCheckout = useCallback(() => {
+    void createCheckoutSession(true);
+  }, [createCheckoutSession]);
+
   function handleClick() {
     trackEvent("click_cta_subscription", {
       cta_name: courseTitle,
@@ -168,12 +225,8 @@ export default function SubscribeButton({
       return;
     }
 
-    if (!user) {
-      dialog?.openInterestDialog(pathway, "register", () => {
-        setShowCheckout(true);
-      });
-      return;
-    }
+    handleResetSession();
+    idempotencyKeyRef.current = crypto.randomUUID();
     setShowCheckout(true);
   }
 
@@ -335,7 +388,7 @@ export default function SubscribeButton({
         </DialogContent>
       </Dialog>
 
-      {/* Reusable Checkout Dialog */}
+      {/* Unified 3-Step Checkout Modal */}
       <CheckoutDialog
         open={showCheckout}
         onOpenChange={setShowCheckout}
@@ -344,7 +397,18 @@ export default function SubscribeButton({
         requireCancellationWaiver={requireCancellationWaiver}
         waiverText={waiverText}
         isProcessing={isCheckoutOpening}
-        onConfirm={completeSubscription}
+        onConfirm={() => createCheckoutSession(false)}
+        isAuthenticated={Boolean(user)}
+        userEmail={user?.email ?? resolvedEmail}
+        courseSlug={pathway}
+        checkoutError={checkoutError}
+        transactionId={checkoutSession?.transactionId ?? null}
+        isActivating={isActivating}
+        activationTimedOut={activationTimedOut}
+        onAuthenticated={handleAuthenticated}
+        onPaymentCompleted={() => void handlePaymentCompleted()}
+        onRetryCheckout={handleRetryCheckout}
+        onResetSession={handleResetSession}
       />
     </>
   );

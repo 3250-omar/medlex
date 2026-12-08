@@ -1,8 +1,23 @@
 "use client";
 
-import type { Paddle, PaddleEventData } from "@paddle/paddle-js";
+import type {
+  CheckoutOpenOptions,
+  Paddle,
+  PaddleEventData,
+} from "@paddle/paddle-js";
 
 type PaddleCheckoutEventHandler = (event: PaddleEventData) => void;
+
+export type OpenPaddleCheckoutOptions = {
+  transactionId: string;
+  locale: "en" | "ar";
+  onEvent: PaddleCheckoutEventHandler;
+  displayMode?: "overlay" | "inline";
+  frameTarget?: string;
+  frameInitialHeight?: number;
+  frameStyle?: string;
+  customerEmail?: string | null;
+};
 
 let paddlePromise: Promise<Paddle | undefined> | null = null;
 let activeEventHandler: PaddleCheckoutEventHandler | null = null;
@@ -49,26 +64,54 @@ export async function openPaddleCheckout({
   transactionId,
   locale,
   onEvent,
-}: {
-  transactionId: string;
-  locale: "en" | "ar";
-  onEvent: PaddleCheckoutEventHandler;
-}): Promise<void> {
+  displayMode = "overlay",
+  frameTarget,
+  frameInitialHeight,
+  frameStyle,
+  customerEmail,
+}: OpenPaddleCheckoutOptions): Promise<void> {
+  if (displayMode === "inline" && !frameTarget?.trim()) {
+    throw new Error("Paddle inline checkout requires a frameTarget class name");
+  }
+
   activeEventHandler = onEvent;
   const paddle = await getPaddle();
 
-  paddle.Checkout.open({
+  const trimmedEmail = customerEmail?.trim();
+  const settings: CheckoutOpenOptions["settings"] =
+    displayMode === "inline"
+      ? {
+          displayMode: "inline",
+          theme: "light",
+          locale,
+          variant: "one-page",
+          frameTarget: frameTarget!.trim(),
+          frameInitialHeight: frameInitialHeight ?? 450,
+          frameStyle:
+            frameStyle ??
+            "width: 100%; min-width: 312px; background-color: transparent; border: none;",
+        }
+      : {
+          displayMode: "overlay",
+          theme: "light",
+          locale,
+          variant: "one-page",
+        };
+
+  const openOptions: CheckoutOpenOptions = {
     transactionId,
-    settings: {
-      displayMode: "overlay",
-      theme: "light",
-      locale,
-      variant: "one-page",
-    },
-  });
+    settings,
+    ...(trimmedEmail ? { customer: { email: trimmedEmail } } : {}),
+  };
+
+  paddle.Checkout.open(openOptions);
 }
 
 export function closePaddleCheckout(): void {
   activeEventHandler = null;
-  window.Paddle?.Checkout.close();
+  try {
+    window.Paddle?.Checkout.close();
+  } catch {
+    // Ignore errors when Paddle Checkout is not initialized or already closed.
+  }
 }
