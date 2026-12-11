@@ -13,7 +13,6 @@ import {
   Lock,
   Mail,
   Phone,
-  Sparkles,
   User,
 } from "lucide-react";
 import {
@@ -32,6 +31,10 @@ export interface QuickAuthStepProps {
   mode: "register" | "sign-in";
   onModeChange: (mode: "register" | "sign-in") => void;
   onAuthenticated: (user: CurrentUser | null, fallbackEmail: string) => void;
+  waiverSlot?: React.ReactNode;
+  requireWaiver?: boolean;
+  waiverAccepted?: boolean;
+  onWaiverRequiredError?: () => void;
 }
 
 type AuthField = "fullName" | "email" | "phone" | "password";
@@ -40,6 +43,10 @@ export default function QuickAuthStep({
   mode,
   onModeChange,
   onAuthenticated,
+  waiverSlot,
+  requireWaiver = false,
+  waiverAccepted = false,
+  onWaiverRequiredError,
 }: QuickAuthStepProps) {
   const locale = useLocale();
   const isAr = locale === "ar";
@@ -133,12 +140,20 @@ export default function QuickAuthStep({
       examDate: "",
     });
 
-    if (!validation.success) {
+    const hasFieldErrors = !validation.success;
+    if (hasFieldErrors) {
       setFieldErrors(extractFieldErrors(validation.error.issues));
-      return;
+    } else {
+      setFieldErrors({});
     }
 
-    setFieldErrors({});
+    if (requireWaiver && !waiverAccepted) {
+      onWaiverRequiredError?.();
+    }
+
+    if (hasFieldErrors || (requireWaiver && !waiverAccepted)) {
+      return;
+    }
 
     const formData = new FormData();
     formData.set("fullName", validation.data.fullName);
@@ -174,12 +189,20 @@ export default function QuickAuthStep({
       password,
     });
 
-    if (!validation.success) {
+    const hasFieldErrors = !validation.success;
+    if (hasFieldErrors) {
       setFieldErrors(extractFieldErrors(validation.error.issues));
-      return;
+    } else {
+      setFieldErrors({});
     }
 
-    setFieldErrors({});
+    if (requireWaiver && !waiverAccepted) {
+      onWaiverRequiredError?.();
+    }
+
+    if (hasFieldErrors || (requireWaiver && !waiverAccepted)) {
+      return;
+    }
 
     signIn.mutate(validation.data, {
       onSuccess: async () => {
@@ -196,51 +219,10 @@ export default function QuickAuthStep({
     Boolean(formError && /already|registered|exists/i.test(formError));
 
   const inputBaseClass =
-    "w-full h-11 rounded-xl border bg-white text-base sm:text-sm text-[#1A365D] placeholder:text-[#949BA3] focus:outline-none focus:ring-2 transition-all disabled:opacity-60";
+    "w-full h-9.5 rounded-lg border bg-white text-sm text-[#1A365D] placeholder:text-[#949BA3] focus:outline-none focus:ring-2 transition-all disabled:opacity-60";
 
   return (
-    <div className="space-y-4">
-      {/* Segmented Mode Toggle */}
-      <div
-        role="tablist"
-        aria-label={authT("tabsLabel")}
-        className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#FAF8F5] border border-[#E5DEC9] p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "register"}
-          disabled={isBusy}
-          onClick={() => handleModeSwitch("register")}
-          className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
-            mode === "register"
-              ? "bg-[#1A365D] text-white shadow-xs"
-              : "text-[#5C636C] hover:text-[#1A365D]"
-          }`}
-        >
-          {t("tabCreateAccount")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "sign-in"}
-          disabled={isBusy}
-          onClick={() => handleModeSwitch("sign-in")}
-          className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
-            mode === "sign-in"
-              ? "bg-[#1A365D] text-white shadow-xs"
-              : "text-[#5C636C] hover:text-[#1A365D]"
-          }`}
-        >
-          {t("tabSignIn")}
-        </button>
-      </div>
-
-      {/* Inline context reassurance */}
-      <div className="flex items-center gap-2 rounded-xl border border-[#EAE4D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#5C636C]">
-        <Sparkles size={14} className="text-[#9B7629] shrink-0" />
-        <span>{t("authContextNote")}</span>
-      </div>
+    <div className="space-y-3">
 
       {/* Confirmation Required Notice (defensive fallback) */}
       {confirmationNotice && (
@@ -276,60 +258,61 @@ export default function QuickAuthStep({
       )}
 
       {mode === "register" ? (
-        <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3.5">
-          {/* Full Name */}
-          <div className="space-y-1">
-            <label
-              htmlFor={`${idPrefix}-fullname`}
-              className="block text-xs font-semibold text-[#1A365D]"
-            >
-              {t("fullNameLabel")}
-            </label>
-            <div className="relative">
-              <User
-                size={15}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
-              />
-              <input
-                id={`${idPrefix}-fullname`}
-                name="fullName"
-                type="text"
-                autoComplete="name"
-                required
-                disabled={isBusy}
-                value={fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  clearFieldError("fullName");
-                }}
-                placeholder={t("fullNamePlaceholder")}
-                className={`${inputBaseClass} ps-10 pe-3.5 ${
-                  fieldErrors.fullName
-                    ? "border-rose-400 focus:ring-rose-200"
-                    : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
-                }`}
-              />
+        <form onSubmit={handleRegisterSubmit} noValidate className="space-y-2.5">
+          {/* Compact 2x2 Grid: Full Name, Email, Phone, Password */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {/* Full Name */}
+            <div className="space-y-0.5">
+              <label
+                htmlFor={`${idPrefix}-fullname`}
+                className="block text-[11px] font-semibold text-[#1A365D]"
+              >
+                {t("fullNameLabel")}
+              </label>
+              <div className="relative">
+                <User
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
+                />
+                <input
+                  id={`${idPrefix}-fullname`}
+                  name="fullName"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  disabled={isBusy}
+                  value={fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    clearFieldError("fullName");
+                  }}
+                  placeholder={t("fullNamePlaceholder")}
+                  className={`${inputBaseClass} ps-9 pe-3 ${
+                    fieldErrors.fullName
+                      ? "border-rose-400 focus:ring-rose-200"
+                      : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
+                  }`}
+                />
+              </div>
+              {fieldErrors.fullName && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.fullName}
+                </p>
+              )}
             </div>
-            {fieldErrors.fullName && (
-              <p className="text-[11px] font-medium text-rose-600">
-                {fieldErrors.fullName}
-              </p>
-            )}
-          </div>
 
-          {/* Email + Phone grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1">
+            {/* Email */}
+            <div className="space-y-0.5">
               <label
                 htmlFor={`${idPrefix}-email`}
-                className="block text-xs font-semibold text-[#1A365D]"
+                className="block text-[11px] font-semibold text-[#1A365D]"
               >
                 {t("emailLabel")}
               </label>
               <div className="relative">
                 <Mail
-                  size={15}
-                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
                 />
                 <input
                   id={`${idPrefix}-email`}
@@ -345,7 +328,7 @@ export default function QuickAuthStep({
                     clearFieldError("email");
                   }}
                   placeholder={t("emailPlaceholder")}
-                  className={`${inputBaseClass} ps-10 pe-3.5 ${
+                  className={`${inputBaseClass} ps-9 pe-3 ${
                     fieldErrors.email
                       ? "border-rose-400 focus:ring-rose-200"
                       : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
@@ -359,17 +342,18 @@ export default function QuickAuthStep({
               )}
             </div>
 
-            <div className="space-y-1">
+            {/* Phone */}
+            <div className="space-y-0.5">
               <label
                 htmlFor={`${idPrefix}-phone`}
-                className="block text-xs font-semibold text-[#1A365D]"
+                className="block text-[11px] font-semibold text-[#1A365D]"
               >
                 {t("phoneLabel")}
               </label>
               <div className="relative">
                 <Phone
-                  size={15}
-                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
                 />
                 <input
                   id={`${idPrefix}-phone`}
@@ -385,7 +369,7 @@ export default function QuickAuthStep({
                     clearFieldError("phone");
                   }}
                   placeholder={t("phonePlaceholder")}
-                  className={`${inputBaseClass} ps-10 pe-3.5 ${
+                  className={`${inputBaseClass} ps-9 pe-3 ${
                     fieldErrors.phone
                       ? "border-rose-400 focus:ring-rose-200"
                       : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
@@ -398,63 +382,65 @@ export default function QuickAuthStep({
                 </p>
               )}
             </div>
+
+            {/* Password */}
+            <div className="space-y-0.5">
+              <label
+                htmlFor={`${idPrefix}-password`}
+                className="block text-[11px] font-semibold text-[#1A365D]"
+              >
+                {t("passwordLabel")}
+              </label>
+              <div className="relative">
+                <Lock
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
+                />
+                <input
+                  id={`${idPrefix}-password`}
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  disabled={isBusy}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError("password");
+                  }}
+                  placeholder={t("passwordPlaceholder")}
+                  className={`${inputBaseClass} ps-9 pe-9 ${
+                    fieldErrors.password
+                      ? "border-rose-400 focus:ring-rose-200"
+                      : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
+                  }`}
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute top-1/2 -translate-y-1/2 end-2.5 p-1 text-[#7A828E] hover:text-[#1A365D] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.password}
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* Password */}
-          <div className="space-y-1">
-            <label
-              htmlFor={`${idPrefix}-password`}
-              className="block text-xs font-semibold text-[#1A365D]"
-            >
-              {t("passwordLabel")}
-            </label>
-            <div className="relative">
-              <Lock
-                size={15}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
-              />
-              <input
-                id={`${idPrefix}-password`}
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                required
-                disabled={isBusy}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  clearFieldError("password");
-                }}
-                placeholder={t("passwordPlaceholder")}
-                className={`${inputBaseClass} ps-10 pe-11 ${
-                  fieldErrors.password
-                    ? "border-rose-400 focus:ring-rose-200"
-                    : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
-                }`}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 -translate-y-1/2 end-3 p-1 text-[#7A828E] hover:text-[#1A365D] cursor-pointer"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            {fieldErrors.password && (
-              <p className="text-[11px] font-medium text-rose-600">
-                {fieldErrors.password}
-              </p>
-            )}
-          </div>
+          {waiverSlot}
 
           {/* Submit */}
-          <div className="pt-1 space-y-2.5">
+          <div className="pt-0.5 space-y-2">
             <button
               type="submit"
               disabled={isBusy}
-              className="w-full min-h-12 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              className="w-full min-h-11 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
               {isBusy ? (
                 <>
@@ -483,113 +469,117 @@ export default function QuickAuthStep({
           </div>
         </form>
       ) : (
-        <form onSubmit={handleSignInSubmit} noValidate className="space-y-3.5">
-          {/* Email */}
-          <div className="space-y-1">
-            <label
-              htmlFor={`${idPrefix}-signin-email`}
-              className="block text-xs font-semibold text-[#1A365D]"
-            >
-              {t("emailLabel")}
-            </label>
-            <div className="relative">
-              <Mail
-                size={15}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
-              />
-              <input
-                id={`${idPrefix}-signin-email`}
-                name="email"
-                type="email"
-                dir="ltr"
-                autoComplete="email"
-                required
-                disabled={isBusy}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  clearFieldError("email");
-                }}
-                placeholder={t("emailPlaceholder")}
-                className={`${inputBaseClass} ps-10 pe-3.5 ${
-                  fieldErrors.email
-                    ? "border-rose-400 focus:ring-rose-200"
-                    : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
-                }`}
-              />
+        <form onSubmit={handleSignInSubmit} noValidate className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {/* Email */}
+            <div className="space-y-0.5">
+              <label
+                htmlFor={`${idPrefix}-signin-email`}
+                className="block text-[11px] font-semibold text-[#1A365D]"
+              >
+                {t("emailLabel")}
+              </label>
+              <div className="relative">
+                <Mail
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
+                />
+                <input
+                  id={`${idPrefix}-signin-email`}
+                  name="email"
+                  type="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  required
+                  disabled={isBusy}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError("email");
+                  }}
+                  placeholder={t("emailPlaceholder")}
+                  className={`${inputBaseClass} ps-9 pe-3 ${
+                    fieldErrors.email
+                      ? "border-rose-400 focus:ring-rose-200"
+                      : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
+                  }`}
+                />
+              </div>
+              {fieldErrors.email && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
-            {fieldErrors.email && (
-              <p className="text-[11px] font-medium text-rose-600">
-                {fieldErrors.email}
-              </p>
-            )}
+
+            {/* Password */}
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`${idPrefix}-signin-password`}
+                  className="block text-[11px] font-semibold text-[#1A365D]"
+                >
+                  {t("passwordLabel")}
+                </label>
+                <a
+                  href={`/${locale}/auth?tab=forgot-password`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-medium text-[#7A828E] hover:text-[#1A365D] underline underline-offset-2"
+                >
+                  {t("forgotPassword")}
+                </a>
+              </div>
+              <div className="relative">
+                <Lock
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[#7A828E]"
+                />
+                <input
+                  id={`${idPrefix}-signin-password`}
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  disabled={isBusy}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError("password");
+                  }}
+                  placeholder={t("passwordPlaceholder")}
+                  className={`${inputBaseClass} ps-9 pe-9 ${
+                    fieldErrors.password
+                      ? "border-rose-400 focus:ring-rose-200"
+                      : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
+                  }`}
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute top-1/2 -translate-y-1/2 end-2.5 p-1 text-[#7A828E] hover:text-[#1A365D] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p className="text-[11px] font-medium text-rose-600">
+                  {fieldErrors.password}
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* Password */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor={`${idPrefix}-signin-password`}
-                className="block text-xs font-semibold text-[#1A365D]"
-              >
-                {t("passwordLabel")}
-              </label>
-              <a
-                href={`/${locale}/auth?tab=forgot-password`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] font-medium text-[#7A828E] hover:text-[#1A365D] underline underline-offset-2"
-              >
-                {t("forgotPassword")}
-              </a>
-            </div>
-            <div className="relative">
-              <Lock
-                size={15}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-[#7A828E]"
-              />
-              <input
-                id={`${idPrefix}-signin-password`}
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                disabled={isBusy}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  clearFieldError("password");
-                }}
-                placeholder={t("passwordPlaceholder")}
-                className={`${inputBaseClass} ps-10 pe-11 ${
-                  fieldErrors.password
-                    ? "border-rose-400 focus:ring-rose-200"
-                    : "border-[#E5DEC9] focus:border-[#D4AF37] focus:ring-[#D4AF37]/25"
-                }`}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 -translate-y-1/2 end-3 p-1 text-[#7A828E] hover:text-[#1A365D] cursor-pointer"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            {fieldErrors.password && (
-              <p className="text-[11px] font-medium text-rose-600">
-                {fieldErrors.password}
-              </p>
-            )}
-          </div>
+          {waiverSlot}
 
           {/* Submit */}
-          <div className="pt-1 space-y-2.5">
+          <div className="pt-0.5 space-y-2">
             <button
               type="submit"
               disabled={isBusy}
-              className="w-full min-h-12 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              className="w-full min-h-11 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
               {isBusy ? (
                 <>

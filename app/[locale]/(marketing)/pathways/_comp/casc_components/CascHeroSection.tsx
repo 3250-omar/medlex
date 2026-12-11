@@ -54,11 +54,11 @@ export default function CascHeroSection({
   ];
 
   return (
-    <section className="relative text-char flex flex-col justify-between min-h-[calc(100vh-125px)] min-h-[calc(100dvh-125px)] bg-[#FAF8F5] border-b border-hair overflow-hidden">
-      {/* Split Hero Area: reversed vertical stack on mobile/tablet so video comes first */}
-      <div className="relative flex-1 flex flex-col-reverse lg:grid lg:grid-cols-12 items-stretch">
+    <section className="relative text-char flex flex-col justify-between lg:min-h-[calc(100vh-125px)] lg:min-h-[calc(100dvh-125px)] bg-[#FAF8F5] border-b border-hair overflow-hidden">
+      {/* Split Hero Area: ordered video first on mobile/tablet without flex-col-reverse gap */}
+      <div className="relative flex-1 flex flex-col justify-start lg:grid lg:grid-cols-12 items-stretch">
         {/* Left Porcelain Content Panel */}
-        <div className="lg:col-span-6 flex flex-col justify-center py-10 sm:py-12 lg:py-14 px-6 sm:px-10 lg:ps-14 xl:ps-20 2xl:ps-28 lg:pe-8 xl:pe-10">
+        <div className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-center py-10 sm:py-12 lg:py-14 px-6 sm:px-10 lg:ps-14 xl:ps-20 2xl:ps-28 lg:pe-8 xl:pe-10">
           <div className="w-full">
             {/* Kicker Pill Badge */}
             <div className="inline-flex items-center gap-2 rounded-full bg-[#F6F2E6] border border-[#E5DEC9] px-4 py-2 text-xs sm:text-[13px] font-medium text-[#8A6D2B] mb-6">
@@ -200,7 +200,7 @@ export default function CascHeroSection({
         </div>
 
         {/* Right Oxford/Midnight Navy Studio Video Panel with Gradient Curve */}
-        <div className="lg:col-span-6 relative bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] lg:min-h-full">
+        <div className="order-1 lg:order-2 lg:col-span-6 relative bg-gradient-to-br from-[#1A365D] via-[#142A49] to-[#0F213B] lg:min-h-full">
           {/* Gradient Curved Divider (Desktop) */}
           <svg
             viewBox="0 0 100 600"

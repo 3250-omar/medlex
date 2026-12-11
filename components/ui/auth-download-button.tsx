@@ -37,6 +37,8 @@ export interface AuthDownloadButtonProps {
   style?: React.CSSProperties;
   /** Fallback children if custom content is desired */
   children?: React.ReactNode;
+  /** Temporarily bypass the guest email popup and open the gift directly */
+  bypassAuthGate?: boolean;
 }
 
 export function AuthDownloadButton({
@@ -48,6 +50,7 @@ export function AuthDownloadButton({
   className,
   style,
   children,
+  bypassAuthGate = false,
 }: AuthDownloadButtonProps) {
   const { data: user } = useCurrentUser();
   const locale = useLocale();
@@ -119,7 +122,8 @@ export function AuthDownloadButton({
   };
 
   const handleButtonClick = async (e: React.MouseEvent) => {
-    if (user) {
+    // Temporarily bypass guest email popup when bypassAuthGate is enabled (CASC gifts)
+    if (bypassAuthGate || user) {
       await triggerDownload();
       return;
     }

@@ -134,7 +134,9 @@ export default function CascGiftsSection() {
             />
 
             {/* Book 1: The Examiner's Briefing (Back / Left) */}
+            {/* Guest email popup condition temporarily bypassed on CASC gifts */}
             <AuthDownloadButton
+              bypassAuthGate
               fileUrl="/gifts/The%20Examiner's%20Briefing.pdf"
               fileName="The Examiner's Briefing.pdf"
               resourceName={{
@@ -185,6 +187,7 @@ export default function CascGiftsSection() {
 
             {/* Book 2: The Examiner's Error Log (Front / Right) */}
             <AuthDownloadButton
+              bypassAuthGate
               fileUrl="/gifts/The%20Examiner's%20Error%20Log.pdf"
               fileName="The Examiner's Error Log.pdf"
               resourceName={{
@@ -263,7 +266,9 @@ export default function CascGiftsSection() {
                 className="flex-1 min-w-0 bg-white border-[1.5px] border-[#0E1D38] text-[#0E1D38] placeholder:text-[#8C93A0] rounded-[4px] px-4 py-3 sm:py-3.5 text-[15px] font-sans focus:outline-none focus:ring-2 focus:ring-[#B8933D]"
               /> */}
               <div className="flex flex-col sm:flex-col flex-wrap gap-2.5 ">
+                {/* Guest email popup condition temporarily bypassed on CASC gifts */}
                 <AuthDownloadButton
+                  bypassAuthGate
                   fileUrl="/gifts/The%20Examiner's%20Briefing.pdf"
                   fileName="The Examiner's Briefing.pdf"
                   resourceName={{
@@ -275,6 +280,7 @@ export default function CascGiftsSection() {
                   className="bg-[#0E1D38] hover:bg-[#1A365D] active:bg-[#0A162B] text-white font-medium text-[14px] px-5 py-3 sm:py-3.5 rounded-[4px] transition-colors duration-200 whitespace-nowrap cursor-pointer flex items-center justify-center gap-2 shadow-xs"
                 />
                 <AuthDownloadButton
+                  bypassAuthGate
                   fileUrl="/gifts/The%20Examiner's%20Error%20Log.pdf"
                   fileName="The Examiner's Error Log.pdf"
                   resourceName={{

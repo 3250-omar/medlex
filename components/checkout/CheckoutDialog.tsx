@@ -195,9 +195,8 @@ const CheckoutDialogHeader = React.memo(function CheckoutDialogHeader({
 });
 
 /*
- * FULL CONFIRM STEP SUB-COMPONENTS COMMENTED OUT
- * Replaced by compact summary + mandatory waiver checkbox directly above the inline Paddle payment form.
- *
+ * CONFIRM SUMMARY & REFUND CARDS (Merged into Step 1)
+ */
 interface CheckoutOrderSummaryCardProps {
   itemName: string;
   itemDescription: string;
@@ -218,26 +217,26 @@ const CheckoutOrderSummaryCard = React.memo(function CheckoutOrderSummaryCard({
   features,
 }: CheckoutOrderSummaryCardProps) {
   return (
-    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F5] p-3.5 sm:p-4 space-y-2.5 shadow-xs">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F5] p-3 sm:p-3.5 space-y-2 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-serif font-bold text-base sm:text-[17px] !text-[#1A365D]">
+            <h4 className="font-serif font-bold text-sm sm:text-base !text-[#1A365D]">
               {itemName}
             </h4>
             {priceBadge && (
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-white !text-[#1A365D] border border-[#E5DEC9] shadow-xs">
+              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-white !text-[#1A365D] border border-[#E5DEC9] shadow-xs">
                 {priceBadge}
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-[12.5px] text-[#5C636C] leading-relaxed">
+          <p className="text-[11.5px] sm:text-xs text-[#5C636C] leading-snug">
             {itemDescription}
           </p>
         </div>
 
         <div className="text-end shrink-0">
-          <div className="text-2xl sm:text-3xl font-bold !text-[#1A365D] font-serif tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold !text-[#1A365D] font-serif tabular-nums">
             {price}
           </div>
           {originalPrice && (
@@ -249,14 +248,14 @@ const CheckoutOrderSummaryCard = React.memo(function CheckoutOrderSummaryCard({
       </div>
 
       {features && features.length > 0 && (
-        <div className="pt-2.5 border-t border-[#EAE4D8] grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+        <div className="pt-2 border-t border-[#EAE4D8] grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
           {features.map((feat, idx) => (
             <div
               key={idx}
-              className="flex items-start gap-2 text-xs sm:text-[12px] text-[#313538] leading-tight"
+              className="flex items-start gap-1.5 text-[11.5px] text-[#313538] leading-tight"
             >
               <CheckCircle2
-                size={14}
+                size={13}
                 className="text-[#9B7629] shrink-0 mt-0.5"
               />
               <span>{feat}</span>
@@ -272,22 +271,28 @@ const CheckoutOrderSummaryCard = React.memo(function CheckoutOrderSummaryCard({
   );
 });
 
-const CheckoutRefundPolicyCard = React.memo(function CheckoutRefundPolicyCard() {
-  const t = useTranslations("checkout");
-  return (
-    <div className="rounded-xl border border-emerald-200/90 bg-[#F0FDF4] p-2.5 sm:p-3 flex items-start gap-2.5 text-xs shadow-xs">
-      <ShieldCheck size={17} className="text-emerald-700 shrink-0 mt-0.5" />
-      <div className="space-y-0.5">
-        <strong className="font-semibold block text-emerald-950 text-xs">
-          {t("refundGuaranteeTitle")}
-        </strong>
-        <span className="text-[11px] leading-relaxed block text-emerald-900/90">
-          {t("refundGuaranteeDesc")}
-        </span>
+const CheckoutRefundPolicyCard = React.memo(
+  function CheckoutRefundPolicyCard() {
+    const t = useTranslations("checkout");
+    return (
+      <div className="rounded-xl border border-emerald-200/90 bg-[#F0FDF4] p-2.5 flex items-start gap-2 text-xs shadow-xs">
+        <ShieldCheck size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+        <div className="space-y-0.5">
+          <strong className="font-semibold block text-emerald-950 text-xs">
+            {t("refundGuaranteeTitle")}
+          </strong>
+          <span className="text-[11px] leading-snug block text-emerald-900/90">
+            {t("refundGuaranteeDesc")}
+          </span>
+        </div>
       </div>
-    </div>
-  );
-});
+    );
+  },
+);
+
+/*
+ * STANDALONE CONFIRM ACTION BUTTONS COMMENTED OUT
+ * Replaced by QuickAuthStep submit button in Step 1.
 
 interface CheckoutActionButtonsProps {
   canProceed: boolean;
@@ -381,7 +386,7 @@ const CheckoutWaiverSection = React.memo(function CheckoutWaiverSection({
     <div className="space-y-1.5">
       <label
         htmlFor="checkout-cancellation-waiver"
-        className={`flex items-start gap-3 p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
+        className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer select-none ${
           waiverAccepted
             ? "border-[#D4AF37] bg-[#FEFDF9] ring-2 ring-[#D4AF37]/25 shadow-xs"
             : hasAttemptedSubmit
@@ -440,7 +445,12 @@ export default function CheckoutDialog({
   title,
   subtitle,
   itemName,
+  itemDescription,
   price = "£147",
+  originalPrice,
+  priceBadge,
+  priceNote,
+  features,
   requireCancellationWaiver = true,
   waiverText,
   isProcessing = false,
@@ -462,6 +472,14 @@ export default function CheckoutDialog({
   const t = useTranslations("checkout");
 
   const resolvedItemName = itemName || t("defaultItemName");
+  const resolvedItemDescription =
+    itemDescription || t("defaultItemDescription");
+  const resolvedPriceBadge = priceBadge ?? t("defaultPriceBadge");
+  const resolvedPriceNote = priceNote ?? t("defaultPriceNote");
+  const rawFeatures = t.raw("defaultFeatures");
+  const resolvedFeatures =
+    features ??
+    (Array.isArray(rawFeatures) ? (rawFeatures as string[]) : DEFAULT_FEATURES);
   const resolvedWaiverText = waiverText || t("defaultWaiverText");
 
   // Multi-step modal state (2 steps for guests: Account -> Payment; 1 screen for signed-in users)
@@ -616,7 +634,7 @@ export default function CheckoutDialog({
         className={`!w-[calc(100vw-1rem)] sm:!w-[94vw] ${
           step === "payment"
             ? "!max-w-[680px] sm:!max-w-[680px] md:!max-w-[700px]"
-            : "!max-w-[620px] sm:!max-w-[620px] md:!max-w-[640px]"
+            : "!max-w-[660px] sm:!max-w-[660px] md:!max-w-[680px]"
         } !max-h-[92dvh] !p-0 overflow-hidden flex flex-col !border !border-[#E5DEC9] !bg-white !text-[#23303F] shadow-2xl !rounded-3xl !ring-0 ${
           isAr
             ? "[&_[data-slot=dialog-close]]:!top-4 [&_[data-slot=dialog-close]]:!left-4 [&_[data-slot=dialog-close]]:!right-auto"
@@ -632,13 +650,41 @@ export default function CheckoutDialog({
         />
 
         {/* Scrollable body content */}
-        <div className="p-3.5 sm:p-6 space-y-3.5 flex-1 min-h-0 overflow-y-auto bg-white no-scrollbar">
+        <div className="p-3.5 sm:p-5 space-y-3 flex-1 min-h-0 overflow-y-auto bg-white no-scrollbar">
           {step === "auth" && (
-            <QuickAuthStep
-              mode={authMode}
-              onModeChange={setAuthMode}
-              onAuthenticated={handleStepAuthSuccess}
-            />
+            <div className="space-y-3">
+              <CheckoutOrderSummaryCard
+                itemName={resolvedItemName}
+                itemDescription={resolvedItemDescription}
+                price={price}
+                originalPrice={originalPrice}
+                priceBadge={resolvedPriceBadge}
+                priceNote={resolvedPriceNote}
+                features={resolvedFeatures}
+              />
+
+              <CheckoutRefundPolicyCard />
+
+              <QuickAuthStep
+                mode={authMode}
+                onModeChange={setAuthMode}
+                onAuthenticated={handleStepAuthSuccess}
+                requireWaiver={requireCancellationWaiver}
+                waiverAccepted={waiverAccepted}
+                onWaiverRequiredError={() => setHasAttemptedSubmit(true)}
+                waiverSlot={
+                  requireCancellationWaiver ? (
+                    <CheckoutWaiverSection
+                      waiverAccepted={waiverAccepted}
+                      hasAttemptedSubmit={hasAttemptedSubmit}
+                      isProcessing={false}
+                      waiverText={resolvedWaiverText}
+                      onToggle={handleToggleWaiver}
+                    />
+                  ) : null
+                }
+              />
+            </div>
           )}
 
           {step === "already_enrolled" && (
@@ -699,19 +745,6 @@ export default function CheckoutDialog({
               itemName={resolvedItemName}
               fallbackPrice={price}
               locale={resolvedLocale}
-              waiverSlot={
-                requireCancellationWaiver ? (
-                  <CheckoutWaiverSection
-                    waiverAccepted={waiverAccepted}
-                    hasAttemptedSubmit={hasAttemptedSubmit}
-                    isProcessing={false}
-                    waiverText={resolvedWaiverText}
-                    onToggle={handleToggleWaiver}
-                  />
-                ) : null
-              }
-              isLockedByWaiver={requireCancellationWaiver && !waiverAccepted}
-              onLockedClick={() => setHasAttemptedSubmit(true)}
               onCompleted={handleInlinePaymentCompleted}
               onRetryCheckout={handleRetryInlineCheckout}
             />
