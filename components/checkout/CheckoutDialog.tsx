@@ -665,25 +665,25 @@ export default function CheckoutDialog({
 
               <CheckoutRefundPolicyCard />
 
-              <QuickAuthStep
-                mode={authMode}
-                onModeChange={setAuthMode}
-                onAuthenticated={handleStepAuthSuccess}
-                requireWaiver={requireCancellationWaiver}
-                waiverAccepted={waiverAccepted}
-                onWaiverRequiredError={() => setHasAttemptedSubmit(true)}
-                waiverSlot={
-                  requireCancellationWaiver ? (
-                    <CheckoutWaiverSection
-                      waiverAccepted={waiverAccepted}
-                      hasAttemptedSubmit={hasAttemptedSubmit}
-                      isProcessing={false}
-                      waiverText={resolvedWaiverText}
-                      onToggle={handleToggleWaiver}
-                    />
-                  ) : null
-                }
-              />
+              {requireCancellationWaiver && (
+                <CheckoutWaiverSection
+                  waiverAccepted={waiverAccepted}
+                  hasAttemptedSubmit={hasAttemptedSubmit}
+                  isProcessing={false}
+                  waiverText={resolvedWaiverText}
+                  onToggle={handleToggleWaiver}
+                />
+              )}
+
+              {(!requireCancellationWaiver || waiverAccepted) && (
+                <div className="animate-in fade-in duration-200">
+                  <QuickAuthStep
+                    mode={authMode}
+                    onModeChange={setAuthMode}
+                    onAuthenticated={handleStepAuthSuccess}
+                  />
+                </div>
+              )}
             </div>
           )}
 

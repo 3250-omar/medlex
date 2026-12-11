@@ -31,10 +31,6 @@ export interface QuickAuthStepProps {
   mode: "register" | "sign-in";
   onModeChange: (mode: "register" | "sign-in") => void;
   onAuthenticated: (user: CurrentUser | null, fallbackEmail: string) => void;
-  waiverSlot?: React.ReactNode;
-  requireWaiver?: boolean;
-  waiverAccepted?: boolean;
-  onWaiverRequiredError?: () => void;
 }
 
 type AuthField = "fullName" | "email" | "phone" | "password";
@@ -43,10 +39,6 @@ export default function QuickAuthStep({
   mode,
   onModeChange,
   onAuthenticated,
-  waiverSlot,
-  requireWaiver = false,
-  waiverAccepted = false,
-  onWaiverRequiredError,
 }: QuickAuthStepProps) {
   const locale = useLocale();
   const isAr = locale === "ar";
@@ -140,20 +132,12 @@ export default function QuickAuthStep({
       examDate: "",
     });
 
-    const hasFieldErrors = !validation.success;
-    if (hasFieldErrors) {
+    if (!validation.success) {
       setFieldErrors(extractFieldErrors(validation.error.issues));
-    } else {
-      setFieldErrors({});
-    }
-
-    if (requireWaiver && !waiverAccepted) {
-      onWaiverRequiredError?.();
-    }
-
-    if (hasFieldErrors || (requireWaiver && !waiverAccepted)) {
       return;
     }
+
+    setFieldErrors({});
 
     const formData = new FormData();
     formData.set("fullName", validation.data.fullName);
@@ -189,20 +173,12 @@ export default function QuickAuthStep({
       password,
     });
 
-    const hasFieldErrors = !validation.success;
-    if (hasFieldErrors) {
+    if (!validation.success) {
       setFieldErrors(extractFieldErrors(validation.error.issues));
-    } else {
-      setFieldErrors({});
-    }
-
-    if (requireWaiver && !waiverAccepted) {
-      onWaiverRequiredError?.();
-    }
-
-    if (hasFieldErrors || (requireWaiver && !waiverAccepted)) {
       return;
     }
+
+    setFieldErrors({});
 
     signIn.mutate(validation.data, {
       onSuccess: async () => {
@@ -433,8 +409,6 @@ export default function QuickAuthStep({
             </div>
           </div>
 
-          {waiverSlot}
-
           {/* Submit */}
           <div className="pt-0.5 space-y-2">
             <button
@@ -571,8 +545,6 @@ export default function QuickAuthStep({
               )}
             </div>
           </div>
-
-          {waiverSlot}
 
           {/* Submit */}
           <div className="pt-0.5 space-y-2">
