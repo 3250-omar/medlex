@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -21,20 +20,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  useResetPasswordMutation,
-  useSendOtpMutation,
-  useSignInMutation,
-  useSignUpMutation,
-} from "@/components/marketing/authMutations";
-import { academyQueryKeys } from "@/app/[locale]/(marketing)/_apiCalls/academyQueries";
-import { signInSchema, signUpSchema } from "@/lib/auth/validation";
 import { DatePicker } from "@/components/ui/datePicker";
-import { trackSignUp } from "@/lib/analytics/events";
+import { useCredentialsAuth } from "./useCredentialsAuth";
+import ForgotPasswordForm from "./ForgotPasswordForm";
 
 export type AuthTab = "sign-in" | "register" | "forgot-password";
-
-type AuthField = keyof typeof signUpSchema.shape;
 
 function formatDateForForm(date: Date) {
   const year = date.getFullYear();
@@ -46,7 +36,6 @@ export function AuthPageContent() {
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const queryClient = useQueryClient();
 
   const t = useTranslations("registration");
   const auth = useTranslations("auth");
@@ -68,19 +57,7 @@ export function AuthPageContent() {
   const [examDate, setExamDate] = React.useState<Date>();
   const [profileImage, setProfileImage] = React.useState<File | null>(null);
   const [resetEmail, setResetEmail] = React.useState<string>("");
-  const [confirmPasswordError, setConfirmPasswordError] = React.useState<
-    string | null
-  >(null);
-  const [recoveryStep, setRecoveryStep] = React.useState<"request" | "verify">(
-    "request",
-  );
-  const [recoveryPhone, setRecoveryPhone] = React.useState<string>("");
-  const [recoveryIdentifier, setRecoveryIdentifier] =
-    React.useState<string>("");
-  const [recoveryMaskedEmail, setRecoveryMaskedEmail] =
-    React.useState<string>("");
-  const [recoveryCode, setRecoveryCode] = React.useState<string>("");
-  const [otpSentNotice, setOtpSentNotice] = React.useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = React.useState<string | null>(null);
 
   const profileImagePreviewUrl = React.useMemo(() => {
     if (!profileImage) return null;
@@ -97,63 +74,41 @@ export function AuthPageContent() {
 
   const tab: AuthTab = localTab ?? defaultTab;
 
-  const [formError, setFormError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<
-    Partial<Record<AuthField, string>>
-  >({});
-  const [successNotice, setSuccessNotice] = React.useState<string | null>(null);
+  const targetUrl =
+    redirectParam &&
+    redirectParam.startsWith("/") &&
+    !redirectParam.startsWith("//")
+      ? redirectParam
+      : `/${locale}/courses`;
 
-  const signIn = useSignInMutation();
-  const signUp = useSignUpMutation();
-  const sendOtp = useSendOtpMutation();
-  const resetPassword = useResetPasswordMutation();
+  const {
+    formError,
+    setFormError,
+    confirmationNotice,
+    fieldErrors,
+    isSubmitting,
+    validateField,
+    clearFieldError,
+    resetErrors,
+    submitSignIn,
+    submitSignUp,
+  } = useCredentialsAuth({
+    fetchFreshUser: false,
+    postSignUpTrackDelayMs: 350,
+    onAuthenticated: () => {
+      window.location.href = targetUrl;
+    },
+  });
 
-  const validationMessages: Record<AuthField, string> = {
-    fullName: auth("validation.fullName"),
-    username: auth("validation.username"),
-    email: auth("validation.email"),
-    phone: auth("validation.phone"),
-    password: auth("validation.password"),
-    examDate: auth("validation.examDate"),
-  };
-
-  function getFieldErrors(issues: { path: PropertyKey[] }[]) {
-    return issues.reduce<Partial<Record<AuthField, string>>>(
-      (errors, issue) => {
-        const field = String(issue.path[0]) as AuthField;
-        if (field in validationMessages) {
-          errors[field] = validationMessages[field];
-        }
-        return errors;
-      },
-      {},
-    );
-  }
-
-  function validateField(field: AuthField, value: string) {
-    const result = signUpSchema.shape[field].safeParse(value);
-    setFieldErrors((current) => ({
-      ...current,
-      [field]: result.success ? undefined : validationMessages[field],
-    }));
-  }
-
-  function clearFieldError(field: AuthField) {
-    setFieldErrors((current) => {
-      if (!current[field]) return current;
-      return { ...current, [field]: undefined };
-    });
-  }
-
-  const handleTabChange = (nextTab: string) => {
+  const handleTabChange = (
+    nextTab: string,
+    options?: { preserveSuccessNotice?: boolean },
+  ) => {
     const resolved = nextTab as AuthTab;
     setLocalTab(resolved);
-    setFormError(null);
-    setSuccessNotice(null);
-    setOtpSentNotice(null);
-    setFieldErrors({});
-    if (resolved === "sign-in") {
-      setRecoveryStep("request");
+    resetErrors();
+    if (!options?.preserveSuccessNotice) {
+      setSuccessNotice(null);
     }
 
     const currentParams = new URLSearchParams(searchParams.toString());
@@ -164,186 +119,34 @@ export function AuthPageContent() {
     });
   };
 
-  async function handleSuccess(result: {
-    requiresEmailConfirmation?: boolean;
-  }) {
-    if (result.requiresEmailConfirmation) {
-      setSuccessNotice(auth("confirmationRequired"));
-      setFormError(null);
-      return;
-    }
-
-    await queryClient.invalidateQueries({
-      queryKey: academyQueryKeys.currentUser,
-    });
-
-    const targetUrl =
-      redirectParam &&
-      redirectParam.startsWith("/") &&
-      !redirectParam.startsWith("//")
-        ? redirectParam
-        : `/${locale}/courses`;
-
-    window.location.href = targetUrl;
-  }
-
   function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError(null);
     setSuccessNotice(null);
 
     const formData = new FormData(event.currentTarget);
-    const input = {
-      email: String(formData.get("email") ?? "").trim(),
+    submitSignIn({
+      email: String(formData.get("email") ?? ""),
       password: String(formData.get("password") ?? ""),
-    };
-
-    const validation = signInSchema.safeParse(input);
-    if (!validation.success) {
-      setFieldErrors(getFieldErrors(validation.error.issues));
-      return;
-    }
-
-    signIn.mutate(validation.data, {
-      onSuccess: (result) => void handleSuccess(result),
-      onError: (error) => setFormError(error.message),
     });
   }
 
   function handleSignUp(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError(null);
     setSuccessNotice(null);
 
     const formData = new FormData(event.currentTarget);
-    const input = {
-      fullName: String(formData.get("full-name") ?? "").trim(),
-      username: String(formData.get("username") ?? "").trim(),
-      email: String(formData.get("email") ?? "").trim(),
-      phone: String(formData.get("phone-number") ?? "").trim(),
+    submitSignUp({
+      fullName: String(formData.get("full-name") ?? ""),
+      username: String(formData.get("username") ?? ""),
+      email: String(formData.get("email") ?? ""),
+      phone: String(formData.get("phone-number") ?? ""),
       password: String(formData.get("password") ?? ""),
       examDate: String(formData.get("exam-date") ?? ""),
-    };
-
-    const validation = signUpSchema.safeParse(input);
-    if (!validation.success) {
-      setFieldErrors(getFieldErrors(validation.error.issues));
-      return;
-    }
-
-    const signUpData = new FormData();
-    Object.entries(validation.data).forEach(([key, value]) => {
-      signUpData.set(key, String(value ?? ""));
-    });
-    if (profileImage) {
-      signUpData.set("profileImage", profileImage);
-    }
-
-    signUp.mutate(signUpData, {
-      onSuccess: async (result) => {
-        const tracked = trackSignUp(result.userId);
-        if (tracked && !result.requiresEmailConfirmation) {
-          await new Promise((resolve) => setTimeout(resolve, 350));
-        }
-        await handleSuccess(result);
-      },
-      onError: (error) => setFormError(error.message),
+      profileImage,
     });
   }
 
-  function handleSendOtp(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(null);
-    setSuccessNotice(null);
-    setOtpSentNotice(null);
-
-    const formData = new FormData(event.currentTarget);
-    const phone = String(formData.get("phone") ?? "").trim();
-    const emailOrUsername = String(
-      formData.get("emailOrUsername") ?? "",
-    ).trim();
-
-    if (!phone || !emailOrUsername) {
-      setFormError(
-        "Please enter both your phone number and email or username.",
-      );
-      return;
-    }
-
-    sendOtp.mutate(
-      { phone, emailOrUsername },
-      {
-        onSuccess: (data) => {
-          setRecoveryPhone(phone);
-          setRecoveryIdentifier(emailOrUsername);
-          setRecoveryMaskedEmail(data.email || "");
-          setRecoveryCode("");
-          setRecoveryStep("verify");
-          setOtpSentNotice(
-            "If the account details match our records, a 6-digit verification code has been sent by email.",
-          );
-        },
-        onError: (err) => {
-          setFormError(err.message);
-        },
-      },
-    );
-  }
-
-  function handleResetPassword(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(null);
-    setSuccessNotice(null);
-    setConfirmPasswordError(null);
-
-    const formData = new FormData(event.currentTarget);
-    const code = String(formData.get("code") ?? "").trim();
-    const newPassword = String(formData.get("newPassword") ?? "");
-    const confirmPassword = String(formData.get("confirmPassword") ?? "");
-
-    if (!code || !newPassword) {
-      setFormError("Please fill in all required fields.");
-      return;
-    }
-
-    if (newPassword.length < 8 || newPassword.length > 72) {
-      setFormError(auth("validation.password"));
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setConfirmPasswordError("Passwords do not match.");
-      return;
-    }
-
-    resetPassword.mutate(
-      {
-        phone: recoveryPhone,
-        emailOrUsername: recoveryIdentifier,
-        code,
-        newPassword,
-      },
-      {
-        onSuccess: (result) => {
-          setSuccessNotice(auth("resetSuccess"));
-          setFormError(null);
-          setOtpSentNotice(null);
-          setRecoveryStep("request");
-          if (result.email) {
-            setResetEmail(result.email);
-          }
-          handleTabChange("sign-in");
-        },
-        onError: (error) => setFormError(error.message),
-      },
-    );
-  }
-
-  const isSubmitting =
-    signIn.isPending ||
-    signUp.isPending ||
-    sendOtp.isPending ||
-    resetPassword.isPending;
+  const activeSuccessNotice = successNotice || confirmationNotice;
 
   return (
     <div className="relative flex min-h-[calc(100vh-140px)] items-center justify-center overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
@@ -509,7 +312,7 @@ export function AuthPageContent() {
               {/* Segmented Switcher Tabs */}
               <Tabs
                 value={tab}
-                onValueChange={handleTabChange}
+                onValueChange={(next) => handleTabChange(next)}
                 className="w-full"
               >
                 <TabsList
@@ -553,20 +356,20 @@ export function AuthPageContent() {
                 </TabsList>
 
                 {/* Success Alert Banner */}
-                {successNotice && (
+                {activeSuccessNotice && (
                   <div
                     className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-300 shadow-sm"
                     role="status"
                   >
                     <CheckCircle2 className="size-5 shrink-0 text-emerald-400 mt-0.5" />
                     <p className="leading-relaxed text-xs sm:text-sm">
-                      {successNotice}
+                      {activeSuccessNotice}
                     </p>
                   </div>
                 )}
 
                 {/* Error Alert Banner */}
-                {formError && (
+                {formError && tab !== "forgot-password" && (
                   <div
                     className="mt-6 flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive shadow-sm"
                     role="alert"
@@ -690,189 +493,20 @@ export function AuthPageContent() {
                   value="forgot-password"
                   className="mt-7 focus-visible:outline-none"
                 >
-                  {recoveryStep === "request" ? (
-                    <form
-                      className="grid gap-5"
-                      noValidate
-                      onSubmit={handleSendOtp}
-                    >
-                      <AuthInputField
-                        label={auth("registeredPhone")}
-                        name="phone"
-                        field="phone"
-                        defaultValue={recoveryPhone}
-                        icon={<Phone className="size-4 text-muted" />}
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="+44 7000 000000"
-                      />
-
-                      <AuthInputField
-                        label={auth("accountIdentifier")}
-                        name="emailOrUsername"
-                        field="emailOrUsername"
-                        defaultValue={recoveryIdentifier}
-                        icon={<Mail className="size-4 text-muted" />}
-                        type="text"
-                        autoComplete="username"
-                        placeholder="name@institution.com or username"
-                      />
-
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className={cn(
-                          "group relative mt-2 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-signal px-6 font-body text-sm font-semibold text-ink shadow-lg shadow-signal/20 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer",
-                          "hover:bg-signal-light hover:shadow-xl hover:shadow-signal/25 active:bg-signal",
-                          "disabled:cursor-not-allowed disabled:opacity-60",
-                        )}
-                      >
-                        {sendOtp.isPending ? (
-                          <span className="flex items-center gap-2">
-                            <span className="size-4 animate-spin rounded-full border-2 border-ink border-t-transparent" />
-                            <span>Sending code...</span>
-                          </span>
-                        ) : (
-                          <>
-                            <Mail className="size-4" />
-                            <span>{auth("sendOtpCode")}</span>
-                            <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
-                          </>
-                        )}
-                      </button>
-
-                      {/* Switcher Footer */}
-                      <div className="flex flex-col items-start gap-2 border-t border-line/60 pt-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-                        <span>Remember your password?</span>
-                        <button
-                          type="button"
-                          onClick={() => handleTabChange("sign-in")}
-                          className="rounded-md font-semibold text-signal transition-colors hover:text-signal-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/50 cursor-pointer"
-                        >
-                          {auth("backToSignIn")}
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <form
-                      className="grid gap-5"
-                      noValidate
-                      onSubmit={handleResetPassword}
-                    >
-                      {/* Email Notice Card */}
-                      <div className="rounded-2xl border border-line/70 bg-surface-2/35 p-4 text-xs text-text space-y-2">
-                        <div className="flex items-start gap-2.5">
-                          <Mail className="size-4 text-signal shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <p className="font-semibold text-text">
-                              Verification code sent to {recoveryMaskedEmail || "your email"}
-                            </p>
-                            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                              {otpSentNotice ||
-                                "Please check your email inbox and spam folder for the 6-digit code."}
-                            </p>
-                            {recoveryCode && (
-                              <div className="mt-2.5 flex items-center gap-2">
-                                <span className="text-[11px] text-muted">Dev code:</span>
-                                <span className="font-mono text-sm font-bold tracking-widest text-signal bg-signal/15 border border-signal/30 rounded px-2 py-0.5">
-                                  {recoveryCode}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <AuthInputField
-                        label={auth("verificationCode")}
-                        name="code"
-                        field="code"
-                        key={recoveryCode || "code-input"}
-                        defaultValue={recoveryCode || undefined}
-                        icon={<ShieldCheck className="size-4 text-muted" />}
-                        type="text"
-                        autoComplete="one-time-code"
-                        placeholder={auth("verificationCodePlaceholder")}
-                      />
-
-                      <AuthInputField
-                        label={auth("newPassword")}
-                        name="newPassword"
-                        field="newPassword"
-                        icon={<Lock className="size-4 text-muted" />}
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="••••••••"
-                        trailing={
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((prev) => !prev)}
-                            className="rounded-md p-2 text-muted transition-colors hover:text-signal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/50"
-                            aria-label={
-                              showPassword ? "Hide password" : "Show password"
-                            }
-                          >
-                            {showPassword ? (
-                              <EyeOff className="size-4" />
-                            ) : (
-                              <Eye className="size-4" />
-                            )}
-                          </button>
-                        }
-                      />
-
-                      <AuthInputField
-                        label={auth("confirmPassword")}
-                        name="confirmPassword"
-                        field="confirmPassword"
-                        error={confirmPasswordError ?? undefined}
-                        icon={<Lock className="size-4 text-muted" />}
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="••••••••"
-                      />
-
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className={cn(
-                          "group relative mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-signal px-6 font-body text-sm font-semibold text-ink shadow-lg shadow-signal/20 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer",
-                          "hover:bg-signal-light hover:shadow-xl hover:shadow-signal/25 active:bg-signal",
-                          "disabled:cursor-not-allowed disabled:opacity-60",
-                        )}
-                      >
-                        {resetPassword.isPending ? (
-                          <span className="flex items-center gap-2">
-                            <span className="size-4 animate-spin rounded-full border-2 border-ink border-t-transparent" />
-                            <span>Updating password...</span>
-                          </span>
-                        ) : (
-                          <>
-                            <span>{auth("resetSubmit")}</span>
-                            <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
-                          </>
-                        )}
-                      </button>
-
-                      {/* Navigation links */}
-                      <div className="flex flex-col items-start gap-2 border-t border-line/60 pt-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-                        <button
-                          type="button"
-                          onClick={() => setRecoveryStep("request")}
-                          className="rounded-md font-medium text-muted hover:text-signal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/50 cursor-pointer"
-                        >
-                          ← {auth("resendOtpCode")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTabChange("sign-in")}
-                          className="rounded-md font-semibold text-signal transition-colors hover:text-signal-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/50 cursor-pointer"
-                        >
-                          {auth("backToSignIn")}
-                        </button>
-                      </div>
-                    </form>
-                  )}
+                  <ForgotPasswordForm
+                    variant="page"
+                    initialEmail={resetEmail}
+                    onBackToSignIn={() => handleTabChange("sign-in")}
+                    onResetSuccess={({ email: recoveredEmail, notice }) => {
+                      if (recoveredEmail) {
+                        setResetEmail(recoveredEmail);
+                      }
+                      setSuccessNotice(notice);
+                      handleTabChange("sign-in", {
+                        preserveSuccessNotice: true,
+                      });
+                    }}
+                  />
                 </TabsContent>
 
                 {/* ====================================================== */}

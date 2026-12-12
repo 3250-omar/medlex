@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { CurrentUser } from "@/app/[locale]/(marketing)/_apiCalls/academyQueries";
 import { closePaddleCheckout } from "@/lib/payments/paddle/client";
-import QuickAuthStep from "./QuickAuthStep";
+import QuickAuthStep, { type QuickAuthMode } from "./QuickAuthStep";
 import InlinePaddlePaymentStep from "./InlinePaddlePaymentStep";
 
 export interface CheckoutConfirmationData {
@@ -470,6 +470,7 @@ export default function CheckoutDialog({
   const isAr = locale === "ar";
   const resolvedLocale: "en" | "ar" = isAr ? "ar" : "en";
   const t = useTranslations("checkout");
+  const authT = useTranslations("auth");
 
   const resolvedItemName = itemName || t("defaultItemName");
   const resolvedItemDescription =
@@ -487,7 +488,7 @@ export default function CheckoutDialog({
   const [step, setStep] = useState<ModalStep>(
     isAuthenticated ? "payment" : "auth",
   );
-  const [authMode, setAuthMode] = useState<"register" | "sign-in">("register");
+  const [authMode, setAuthMode] = useState<QuickAuthMode>("register");
   const [alreadyEnrolledContinueSlug, setAlreadyEnrolledContinueSlug] =
     useState<string | null>(null);
 
@@ -586,12 +587,19 @@ export default function CheckoutDialog({
 
   const { headerTitle, headerSubtitle } = useMemo(() => {
     if (step === "auth") {
-      return authMode === "register"
-        ? { headerTitle: t("authTitle"), headerSubtitle: t("authSubtitle") }
-        : {
-            headerTitle: t("signInTitle"),
-            headerSubtitle: t("signInSubtitle"),
-          };
+      if (authMode === "register") {
+        return { headerTitle: t("authTitle"), headerSubtitle: t("authSubtitle") };
+      }
+      if (authMode === "forgot-password") {
+        return {
+          headerTitle: authT("resetPassword"),
+          headerSubtitle: authT("resetPasswordDescription"),
+        };
+      }
+      return {
+        headerTitle: t("signInTitle"),
+        headerSubtitle: t("signInSubtitle"),
+      };
     }
     if (step === "payment") {
       return {
@@ -620,7 +628,7 @@ export default function CheckoutDialog({
       headerTitle: title || t("paymentTitle"),
       headerSubtitle: subtitle || t("paymentSubtitle"),
     };
-  }, [activationTimedOut, authMode, step, subtitle, t, title]);
+  }, [activationTimedOut, authMode, authT, step, subtitle, t, title]);
 
   const academyHref = alreadyEnrolledContinueSlug
     ? `/${locale}/academy/courses/${courseSlug}/learn/${alreadyEnrolledContinueSlug}`

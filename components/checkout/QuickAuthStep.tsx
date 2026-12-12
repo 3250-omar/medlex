@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useId, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import {
   AlertCircle,
@@ -15,36 +14,25 @@ import {
   Phone,
   User,
 } from "lucide-react";
-import {
-  useSignInMutation,
-  useSignUpMutation,
-} from "@/components/marketing/authMutations";
-import {
-  academyQueryKeys,
-  type CurrentUser,
-} from "@/app/[locale]/(marketing)/_apiCalls/academyQueries";
-import { apiRequest } from "@/lib/api/client";
-import { signInSchema, signUpSchema } from "@/lib/auth/validation";
-import { trackSignUp } from "@/lib/analytics/events";
+import type { CurrentUser } from "@/app/[locale]/(marketing)/_apiCalls/academyQueries";
+import { useCredentialsAuth } from "@/components/auth/useCredentialsAuth";
+import ForgotPasswordForm from "@/components/auth/ForgotPasswordForm";
+
+export type QuickAuthMode = "register" | "sign-in" | "forgot-password";
 
 export interface QuickAuthStepProps {
-  mode: "register" | "sign-in";
-  onModeChange: (mode: "register" | "sign-in") => void;
+  mode: QuickAuthMode;
+  onModeChange: (mode: QuickAuthMode) => void;
   onAuthenticated: (user: CurrentUser | null, fallbackEmail: string) => void;
 }
-
-type AuthField = "fullName" | "email" | "phone" | "password";
 
 export default function QuickAuthStep({
   mode,
   onModeChange,
   onAuthenticated,
 }: QuickAuthStepProps) {
-  const locale = useLocale();
-  const isAr = locale === "ar";
+  const isAr = useLocale() === "ar";
   const t = useTranslations("checkout");
-  const authT = useTranslations("auth");
-  const queryClient = useQueryClient();
   const idPrefix = useId();
 
   const [fullName, setFullName] = useState("");
@@ -52,142 +40,43 @@ export default function QuickAuthStep({
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isRefreshingUser, setIsRefreshingUser] = useState(false);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
-  const [formError, setFormError] = useState<string | null>(null);
-  const [confirmationNotice, setConfirmationNotice] = useState<string | null>(
-    null,
-  );
-  const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<AuthField, string>>
-  >({});
+  const {
+    formError,
+    confirmationNotice,
+    fieldErrors,
+    isSubmitting,
+    clearFieldError,
+    resetErrors,
+    submitSignIn,
+    submitSignUp,
+  } = useCredentialsAuth({
+    fetchFreshUser: true,
+    onAuthenticated: ({ user, email: authedEmail }) => {
+      onAuthenticated(user, authedEmail);
+    },
+  });
 
-  const signUp = useSignUpMutation();
-  const signIn = useSignInMutation();
-  const isBusy = signUp.isPending || signIn.isPending || isRefreshingUser;
-
-  const validationMessages: Record<AuthField, string> = {
-    fullName: authT("validation.fullName"),
-    email: authT("validation.email"),
-    phone: authT("validation.phone"),
-    password: authT("validation.password"),
-  };
-
-  const clearFieldError = (field: AuthField) => {
-    setFieldErrors((prev) =>
-      prev[field] ? { ...prev, [field]: undefined } : prev,
-    );
-  };
-
-  const handleModeSwitch = (nextMode: "register" | "sign-in") => {
-    if (isBusy || nextMode === mode) return;
-    setFormError(null);
-    setConfirmationNotice(null);
-    setFieldErrors({});
+  const handleModeSwitch = (nextMode: QuickAuthMode) => {
+    if (isSubmitting || nextMode === mode) return;
+    resetErrors();
+    if (nextMode !== "sign-in") {
+      setSuccessNotice(null);
+    }
     onModeChange(nextMode);
-  };
-
-  const syncUserAndProceed = async (fallbackEmail: string) => {
-    setIsRefreshingUser(true);
-    try {
-      await queryClient.invalidateQueries({
-        queryKey: academyQueryKeys.currentUser,
-      });
-      const freshUser = await queryClient.fetchQuery({
-        queryKey: academyQueryKeys.currentUser,
-        queryFn: () => apiRequest<CurrentUser | null>("/api/auth/me"),
-        staleTime: 0,
-      });
-      onAuthenticated(freshUser, fallbackEmail);
-    } finally {
-      setIsRefreshingUser(false);
-    }
-  };
-
-  const extractFieldErrors = (
-    issues: ReadonlyArray<{ path: PropertyKey[] }>,
-  ): Partial<Record<AuthField, string>> => {
-    const next: Partial<Record<AuthField, string>> = {};
-    for (const issue of issues) {
-      const key = String(issue.path[0]) as AuthField;
-      if (key in validationMessages && !next[key]) {
-        next[key] = validationMessages[key];
-      }
-    }
-    return next;
   };
 
   const handleRegisterSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isBusy) return;
-    setFormError(null);
-    setConfirmationNotice(null);
-
-    const validation = signUpSchema.safeParse({
-      fullName: fullName.trim(),
-      username: "",
-      email: email.trim(),
-      phone: phone.trim(),
-      password,
-      examDate: "",
-    });
-
-    if (!validation.success) {
-      setFieldErrors(extractFieldErrors(validation.error.issues));
-      return;
-    }
-
-    setFieldErrors({});
-
-    const formData = new FormData();
-    formData.set("fullName", validation.data.fullName);
-    formData.set("username", "");
-    formData.set("email", validation.data.email);
-    formData.set("phone", validation.data.phone);
-    formData.set("password", validation.data.password);
-    formData.set("examDate", "");
-
-    signUp.mutate(formData, {
-      onSuccess: async (result) => {
-        trackSignUp(result.userId);
-        if (result.requiresEmailConfirmation) {
-          setConfirmationNotice(authT("confirmationRequired"));
-          return;
-        }
-        await syncUserAndProceed(validation.data.email);
-      },
-      onError: (err) => {
-        setFormError(err.message);
-      },
-    });
+    setSuccessNotice(null);
+    submitSignUp({ fullName, email, phone, password });
   };
 
   const handleSignInSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isBusy) return;
-    setFormError(null);
-    setConfirmationNotice(null);
-
-    const validation = signInSchema.safeParse({
-      email: email.trim(),
-      password,
-    });
-
-    if (!validation.success) {
-      setFieldErrors(extractFieldErrors(validation.error.issues));
-      return;
-    }
-
-    setFieldErrors({});
-
-    signIn.mutate(validation.data, {
-      onSuccess: async () => {
-        await syncUserAndProceed(validation.data.email);
-      },
-      onError: (err) => {
-        setFormError(err.message);
-      },
-    });
+    setSuccessNotice(null);
+    submitSignIn({ email, password });
   };
 
   const showExistingAccountHint =
@@ -199,20 +88,36 @@ export default function QuickAuthStep({
 
   return (
     <div className="space-y-3">
+      {/* Success Notice (e.g. after password reset) */}
+      {successNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-[#F0FDF4] p-3 flex items-start gap-2.5 text-xs text-emerald-900"
+        >
+          <CheckCircle2
+            size={16}
+            className="text-emerald-700 shrink-0 mt-0.5"
+          />
+          <span className="font-medium leading-relaxed">{successNotice}</span>
+        </div>
+      )}
 
       {/* Confirmation Required Notice (defensive fallback) */}
-      {confirmationNotice && (
+      {confirmationNotice && mode !== "forgot-password" && (
         <div
           role="status"
           className="rounded-xl border border-emerald-200 bg-[#F0FDF4] p-3.5 flex items-start gap-2.5 text-xs text-emerald-900"
         >
-          <CheckCircle2 size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+          <CheckCircle2
+            size={16}
+            className="text-emerald-700 shrink-0 mt-0.5"
+          />
           <span>{confirmationNotice}</span>
         </div>
       )}
 
-      {/* Form Error Alert */}
-      {formError && (
+      {/* Form Error Alert (for register / sign-in; ForgotPasswordForm renders its own) */}
+      {formError && mode !== "forgot-password" && (
         <div
           role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 space-y-2 text-xs text-rose-800"
@@ -256,7 +161,7 @@ export default function QuickAuthStep({
                   type="text"
                   autoComplete="name"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={fullName}
                   onChange={(e) => {
                     setFullName(e.target.value);
@@ -297,7 +202,7 @@ export default function QuickAuthStep({
                   dir="ltr"
                   autoComplete="email"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -338,7 +243,7 @@ export default function QuickAuthStep({
                   dir="ltr"
                   autoComplete="tel"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={phone}
                   onChange={(e) => {
                     setPhone(e.target.value);
@@ -378,7 +283,7 @@ export default function QuickAuthStep({
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -413,10 +318,10 @@ export default function QuickAuthStep({
           <div className="pt-0.5 space-y-2">
             <button
               type="submit"
-              disabled={isBusy}
+              disabled={isSubmitting}
               className="w-full min-h-11 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
-              {isBusy ? (
+              {isSubmitting ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
                   <span>{t("creatingAccount")}</span>
@@ -433,7 +338,7 @@ export default function QuickAuthStep({
               <span>{t("alreadyHaveAccount")} </span>
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isSubmitting}
                 onClick={() => handleModeSwitch("sign-in")}
                 className="font-semibold text-[#1A365D] underline underline-offset-2 hover:text-[#9B7629] cursor-pointer"
               >
@@ -442,7 +347,7 @@ export default function QuickAuthStep({
             </div>
           </div>
         </form>
-      ) : (
+      ) : mode === "sign-in" ? (
         <form onSubmit={handleSignInSubmit} noValidate className="space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {/* Email */}
@@ -465,7 +370,7 @@ export default function QuickAuthStep({
                   dir="ltr"
                   autoComplete="email"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -495,14 +400,14 @@ export default function QuickAuthStep({
                 >
                   {t("passwordLabel")}
                 </label>
-                <a
-                  href={`/${locale}/auth?tab=forgot-password`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-medium text-[#7A828E] hover:text-[#1A365D] underline underline-offset-2"
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleModeSwitch("forgot-password")}
+                  className="text-[11px] font-medium text-[#7A828E] hover:text-[#1A365D] underline underline-offset-2 cursor-pointer disabled:opacity-60"
                 >
                   {t("forgotPassword")}
-                </a>
+                </button>
               </div>
               <div className="relative">
                 <Lock
@@ -515,7 +420,7 @@ export default function QuickAuthStep({
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -550,10 +455,10 @@ export default function QuickAuthStep({
           <div className="pt-0.5 space-y-2">
             <button
               type="submit"
-              disabled={isBusy}
+              disabled={isSubmitting}
               className="w-full min-h-11 px-6 rounded-full font-bold text-sm sm:text-base bg-[#D4AF37] hover:bg-[#C9A22F] text-[#1A365D] shadow-md shadow-[#D4AF37]/20 hover:shadow-lg hover:shadow-[#D4AF37]/30 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
-              {isBusy ? (
+              {isSubmitting ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
                   <span>{t("signingIn")}</span>
@@ -570,7 +475,7 @@ export default function QuickAuthStep({
               <span>{t("newToMedlex")} </span>
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isSubmitting}
                 onClick={() => handleModeSwitch("register")}
                 className="font-semibold text-[#1A365D] underline underline-offset-2 hover:text-[#9B7629] cursor-pointer"
               >
@@ -579,6 +484,21 @@ export default function QuickAuthStep({
             </div>
           </div>
         </form>
+      ) : (
+        <ForgotPasswordForm
+          variant="modal"
+          initialEmail={email}
+          initialPhone={phone}
+          onBackToSignIn={() => handleModeSwitch("sign-in")}
+          onResetSuccess={({ email: recoveredEmail, notice }) => {
+            if (recoveredEmail) {
+              setEmail(recoveredEmail);
+            }
+            setPassword("");
+            setSuccessNotice(notice);
+            onModeChange("sign-in");
+          }}
+        />
       )}
     </div>
   );

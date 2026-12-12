@@ -2406,7 +2406,16 @@
     "termsAcceptedBadge": "ضمان استرداد 14 يوماً · تمت الموافقة على شروط الوصول الفوري",
     "backToDetails": "العودة للملخص",
     "unlockPaymentHint": "حدّد مربع الموافقة أعلاه لفتح نموذج الدفع",
-    "refundGuaranteeCompact": "يشمل ضمان استرداد عادل لمدة 14 يوماً"
+    "refundGuaranteeCompact": "يشمل ضمان استرداد عادل لمدة 14 يوماً",
+    "sendingCode": "جارٍ إرسال الرمز...",
+    "updatingPassword": "جارٍ تحديث كلمة المرور...",
+    "passwordsDoNotMatch": "كلمتا المرور غير متطابقتين.",
+    "rememberPassword": "تذكّرت كلمة المرور؟",
+    "otpSentTitle": "تحقّق من بريدك الإلكتروني لرمز التحقق",
+    "otpSentDesc": "إذا كانت البيانات مطابقة لسجلاتنا، فقد تم إرسال رمز تحقق مكوّن من ٦ أرقام إلى بريدك الإلكتروني المسجّل. تفقّد البريد الوارد والرسائل غير المرغوب فيها.",
+    "recoveryRequiredFields": "يرجى إدخال رقم الهاتف المسجّل والبريد الإلكتروني أو اسم المستخدم.",
+    "resetRequiredFields": "يرجى إدخال رمز التحقق وكلمة المرور الجديدة.",
+    "accountIdentifierPlaceholder": "doctor@example.com أو اسم المستخدم"
   },
   "marquee": {
     "ariaLabel": "مجالات خبرة ميدليكس",

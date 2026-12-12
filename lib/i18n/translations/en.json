@@ -2406,7 +2406,16 @@
     "termsAcceptedBadge": "14-day refund policy · Immediate access terms accepted",
     "backToDetails": "Back to summary",
     "unlockPaymentHint": "Check the box above to unlock payment",
-    "refundGuaranteeCompact": "14-day fair refund policy included"
+    "refundGuaranteeCompact": "14-day fair refund policy included",
+    "sendingCode": "Sending code...",
+    "updatingPassword": "Updating password...",
+    "passwordsDoNotMatch": "Passwords do not match.",
+    "rememberPassword": "Remember your password?",
+    "otpSentTitle": "Check your email for the verification code",
+    "otpSentDesc": "If the account details match our records, a 6-digit verification code has been sent to your registered email. Check your inbox and spam folder.",
+    "recoveryRequiredFields": "Please enter both your registered phone number and email or username.",
+    "resetRequiredFields": "Please enter the verification code and your new password.",
+    "accountIdentifierPlaceholder": "name@example.com or username"
   },
   "marquee": {
     "ariaLabel": "MedLex areas of expertise",
